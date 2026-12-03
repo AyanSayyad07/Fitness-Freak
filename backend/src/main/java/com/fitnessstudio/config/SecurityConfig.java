@@ -12,14 +12,17 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http)
             throws Exception {
 
-        System.out.println(">>> FITNESS FREAK CUSTOM SECURITY CONFIG LOADED <<<");
-
         http
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
-                .anyRequest().permitAll()
+                .requestMatchers(
+                    "/api/dashboard/summary",
+                    "/api/clients",
+                    "/api/clients/**"
+                ).permitAll()
+                .anyRequest().authenticated()
             )
-            .httpBasic(basic -> basic.disable())
+            .httpBasic(basic -> {})
             .formLogin(form -> form.disable());
 
         return http.build();
