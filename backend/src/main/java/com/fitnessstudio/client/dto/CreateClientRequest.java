@@ -1,4 +1,3 @@
-
 package com.fitnessstudio.client.dto;
 
 import jakarta.validation.constraints.Email;
@@ -14,6 +13,7 @@ public record CreateClientRequest(
         @Size(max = 150, message = "Name cannot exceed 150 characters")
         String fullName,
 
+        @NotBlank(message = "Email is required")
         @Email(message = "Enter a valid email address")
         @Size(max = 255)
         String email,

@@ -1,12 +1,17 @@
-
 package com.fitnessstudio.client.service;
 
 import com.fitnessstudio.client.Client;
 import com.fitnessstudio.client.ClientRepository;
 import com.fitnessstudio.client.dto.ClientResponse;
 import com.fitnessstudio.client.dto.CreateClientRequest;
+import com.fitnessstudio.user.Role;
+import com.fitnessstudio.user.User;
+import com.fitnessstudio.user.UserRepository;
+import com.fitnessstudio.user.UserStatus;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -16,9 +21,13 @@ import java.util.UUID;
 public class ClientService {
 
     private final ClientRepository clientRepository;
+    private final UserRepository userRepository;
 
-    public ClientService(ClientRepository clientRepository) {
+    public ClientService(
+            ClientRepository clientRepository,
+            UserRepository userRepository) {
         this.clientRepository = clientRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional(readOnly = true)
@@ -37,13 +46,35 @@ public class ClientService {
     @Transactional(readOnly = true)
     public Client getClientByUserId(UUID userId) {
         return clientRepository.findByUserId(userId)
-                .orElseThrow(() -> new RuntimeException("Client not found"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Client not found"
+                        ));
     }
 
     public ClientResponse createClient(CreateClientRequest request) {
 
-        Client client = new Client();
+        String email = request.email().trim();
 
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A user with this email already exists"
+            );
+        }
+
+        User user = new User();
+        user.setFullName(request.fullName().trim());
+        user.setEmail(email);
+        user.setPhone(request.phone());
+        user.setRole(Role.CLIENT);
+        user.setStatus(UserStatus.PENDING);
+
+        User savedUser = userRepository.save(user);
+
+        Client client = new Client();
+        client.setUser(savedUser);
         client.setDateOfBirth(request.dateOfBirth());
         client.setGender(request.gender());
         client.setAddress(request.address());
@@ -60,12 +91,40 @@ public class ClientService {
 
         Client client = findClient(clientId);
 
+        User user = client.getUser();
+
+        if (user == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This client has no linked user account. Account linking is required before updating."
+            );
+        }
+
+        String email = request.email().trim();
+
+        boolean emailChanged =
+                !user.getEmail().equalsIgnoreCase(email);
+
+        if (emailChanged &&
+                userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A user with this email already exists"
+            );
+        }
+
+        user.setFullName(request.fullName().trim());
+        user.setEmail(email);
+        user.setPhone(request.phone());
+
         client.setDateOfBirth(request.dateOfBirth());
         client.setGender(request.gender());
         client.setAddress(request.address());
         client.setEmergencyContactName(request.emergencyContactName());
         client.setEmergencyContactPhone(request.emergencyContactPhone());
         client.setNotes(request.notes());
+
+        userRepository.save(user);
 
         return toResponse(clientRepository.save(client));
     }
@@ -77,26 +136,21 @@ public class ClientService {
 
     private Client findClient(UUID clientId) {
         return clientRepository.findById(clientId)
-                .orElseThrow(() -> new RuntimeException("Client not found"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Client not found"
+                        ));
     }
 
     private ClientResponse toResponse(Client client) {
 
-        UUID userId = client.getUser() == null
-                ? null
-                : client.getUser().getId();
+        User user = client.getUser();
 
-        String fullName = client.getUser() == null
-                ? null
-                : client.getUser().getFullName();
-
-        String email = client.getUser() == null
-                ? null
-                : client.getUser().getEmail();
-
-        String phone = client.getUser() == null
-                ? null
-                : client.getUser().getPhone();
+        UUID userId = user == null ? null : user.getId();
+        String fullName = user == null ? null : user.getFullName();
+        String email = user == null ? null : user.getEmail();
+        String phone = user == null ? null : user.getPhone();
 
         return new ClientResponse(
                 client.getId(),
