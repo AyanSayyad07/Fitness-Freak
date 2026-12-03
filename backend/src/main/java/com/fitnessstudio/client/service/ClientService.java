@@ -1,7 +1,10 @@
+
 package com.fitnessstudio.client.service;
 
 import com.fitnessstudio.client.Client;
 import com.fitnessstudio.client.ClientRepository;
+import com.fitnessstudio.client.dto.ClientResponse;
+import com.fitnessstudio.client.dto.CreateClientRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,14 +22,16 @@ public class ClientService {
     }
 
     @Transactional(readOnly = true)
-    public List<Client> getAllClients() {
-        return clientRepository.findAll();
+    public List<ClientResponse> getAllClients() {
+        return clientRepository.findAll()
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)
-    public Client getClientById(UUID clientId) {
-        return clientRepository.findById(clientId)
-                .orElseThrow(() -> new RuntimeException("Client not found"));
+    public ClientResponse getClientById(UUID clientId) {
+        return toResponse(findClient(clientId));
     }
 
     @Transactional(readOnly = true)
@@ -35,26 +40,78 @@ public class ClientService {
                 .orElseThrow(() -> new RuntimeException("Client not found"));
     }
 
-    public Client createClient(Client client) {
-        return clientRepository.save(client);
+    public ClientResponse createClient(CreateClientRequest request) {
+
+        Client client = new Client();
+
+        client.setDateOfBirth(request.dateOfBirth());
+        client.setGender(request.gender());
+        client.setAddress(request.address());
+        client.setEmergencyContactName(request.emergencyContactName());
+        client.setEmergencyContactPhone(request.emergencyContactPhone());
+        client.setNotes(request.notes());
+
+        return toResponse(clientRepository.save(client));
     }
 
-    public Client updateClient(UUID clientId, Client updatedClient) {
-        Client client = getClientById(clientId);
+    public ClientResponse updateClient(
+            UUID clientId,
+            CreateClientRequest request) {
 
-        client.setUser(updatedClient.getUser());
-        client.setDateOfBirth(updatedClient.getDateOfBirth());
-        client.setGender(updatedClient.getGender());
-        client.setAddress(updatedClient.getAddress());
-        client.setEmergencyContactName(updatedClient.getEmergencyContactName());
-        client.setEmergencyContactPhone(updatedClient.getEmergencyContactPhone());
-        client.setNotes(updatedClient.getNotes());
+        Client client = findClient(clientId);
 
-        return clientRepository.save(client);
+        client.setDateOfBirth(request.dateOfBirth());
+        client.setGender(request.gender());
+        client.setAddress(request.address());
+        client.setEmergencyContactName(request.emergencyContactName());
+        client.setEmergencyContactPhone(request.emergencyContactPhone());
+        client.setNotes(request.notes());
+
+        return toResponse(clientRepository.save(client));
     }
 
     public void deleteClient(UUID clientId) {
-        Client client = getClientById(clientId);
+        Client client = findClient(clientId);
         clientRepository.delete(client);
+    }
+
+    private Client findClient(UUID clientId) {
+        return clientRepository.findById(clientId)
+                .orElseThrow(() -> new RuntimeException("Client not found"));
+    }
+
+    private ClientResponse toResponse(Client client) {
+
+        UUID userId = client.getUser() == null
+                ? null
+                : client.getUser().getId();
+
+        String fullName = client.getUser() == null
+                ? null
+                : client.getUser().getFullName();
+
+        String email = client.getUser() == null
+                ? null
+                : client.getUser().getEmail();
+
+        String phone = client.getUser() == null
+                ? null
+                : client.getUser().getPhone();
+
+        return new ClientResponse(
+                client.getId(),
+                userId,
+                fullName,
+                email,
+                phone,
+                client.getDateOfBirth(),
+                client.getGender(),
+                client.getAddress(),
+                client.getEmergencyContactName(),
+                client.getEmergencyContactPhone(),
+                client.getNotes(),
+                client.getCreatedAt(),
+                client.getUpdatedAt()
+        );
     }
 }
