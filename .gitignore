@@ -1,0 +1,50 @@
+# Secrets & local overrides
+.env
+.env.*
+!.env.example
+**/application-local.properties
+**/application-secret*.properties
+
+# Logs & runtime state
+*.log
+logs/
+.git-sync.lock
+
+# Temporary folders
+backend-temp/
+
+# IDEs & Editors
+.vscode/
+.idea/
+*.iws
+*.iml
+*.ipr
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+
+# Java / Maven / Gradle
+target/
+build/
+!**/src/main/**/target/
+!**/src/test/**/target/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# Node / Web / Mobile (admin-web, public-website, client-mobile)
+node_modules/
+dist/
+.next/
+out/
+.expo/
+.turbo/
+coverage/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,3 @@
+@echo off
+echo Starting Fitness Freak auto-push watcher (Ctrl+C to stop)...
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0auto-push.ps1" -Watch
