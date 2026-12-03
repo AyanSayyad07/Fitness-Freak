@@ -1,3 +1,4 @@
+
 package com.fitnessstudio.config;
 
 import org.springframework.context.annotation.Bean;
@@ -15,7 +16,11 @@ public class SecurityConfig {
 
         http
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/dashboard/summary").permitAll()
+                .requestMatchers(
+                    "/api/dashboard/summary",
+                    "/api/clients",
+                    "/api/clients/**"
+                ).permitAll()
                 .anyRequest().authenticated()
             )
             .httpBasic(Customizer.withDefaults())
