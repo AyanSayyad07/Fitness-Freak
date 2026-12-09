@@ -5,11 +5,11 @@ param(
 $ErrorActionPreference = "Stop"
 
 $TaskName = "FitnessFreak-AutoPush"
-$ScriptPath = Join-Path $PSScriptRoot "auto-push.ps1"
+$VbsPath = Join-Path $PSScriptRoot "run-hidden.vbs"
 
 $Action = New-ScheduledTaskAction `
-    -Execute "powershell.exe" `
-    -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ScriptPath`""
+    -Execute "wscript.exe" `
+    -Argument "//B //Nologo `"$VbsPath`""
 
 $TriggerInterval = New-ScheduledTaskTrigger `
     -Once `

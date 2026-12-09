@@ -147,6 +147,13 @@ function Invoke-GitSync {
             }
         }
 
+        if (-not $hasChanges) {
+            $localAhead = Invoke-Git -GitArgs @("rev-list", "--count", "origin/$Branch..HEAD")
+            if ($localAhead.ExitCode -eq 0 -and [int]$localAhead.Output -eq 0) {
+                return
+            }
+        }
+
         # Check if remote branch exists; if so, pull --rebase before pushing
         $lsRemote = Invoke-Git -GitArgs @("ls-remote", "--heads", "origin", $Branch) -AllowNetworkRetry
         if ($lsRemote.ExitCode -ne 0) {
