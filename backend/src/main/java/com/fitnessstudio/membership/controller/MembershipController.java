@@ -32,6 +32,23 @@ public class MembershipController {
         return membershipService.getActivePlans();
     }
 
+    @GetMapping("/plans/{planId}")
+    public MembershipPlan getPlanById(@PathVariable UUID planId) {
+        return membershipService.getPlanById(planId);
+    }
+
+    @PostMapping("/plans")
+    public MembershipPlan createPlan(@RequestBody MembershipPlan plan) {
+        return membershipService.createPlan(plan);
+    }
+
+    @PutMapping("/plans/{planId}")
+    public MembershipPlan updatePlan(
+            @PathVariable UUID planId,
+            @RequestBody MembershipPlan updatedPlan) {
+        return membershipService.updatePlan(planId, updatedPlan);
+    }
+
     @PostMapping
     public ClientMembership assignMembership(
             @Valid @RequestBody AssignMembershipRequest request) {
