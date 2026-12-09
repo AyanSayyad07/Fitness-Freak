@@ -1,3 +1,4 @@
+
 package com.fitnessstudio.config;
 
 import org.springframework.context.annotation.Bean;
@@ -19,7 +20,9 @@ public class SecurityConfig {
                     "/error",
                     "/api/dashboard/summary",
                     "/api/clients",
-                    "/api/clients/**"
+                    "/api/clients/**",
+                    "/api/memberships",
+                    "/api/memberships/**"
                 ).permitAll()
                 .anyRequest().authenticated()
             )
