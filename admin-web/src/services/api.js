@@ -69,9 +69,13 @@ export async function apiRequest(endpoint, credentials, options = {}) {
   }
 }
 
+// Dashboard
+
 export function getDashboardSummary(credentials) {
   return apiRequest('/api/dashboard/summary', credentials)
 }
+
+// Clients
 
 export function getClients(credentials) {
   return apiRequest('/api/clients', credentials)
@@ -97,6 +101,14 @@ export function deleteClient(credentials, clientId) {
   })
 }
 
+export function reactivateClient(credentials, clientId) {
+  return apiRequest(`/api/clients/${clientId}/reactivate`, credentials, {
+    method: 'POST',
+  })
+}
+
+// Staff
+
 export function getStaff(credentials) {
   return apiRequest('/api/staff', credentials)
 }
@@ -107,6 +119,8 @@ export function createStaff(credentials, staffData) {
     body: JSON.stringify(staffData),
   })
 }
+
+// Account Activation
 
 export function activateAccount(token, newPassword) {
   return apiRequest('/api/auth/activate', null, {
