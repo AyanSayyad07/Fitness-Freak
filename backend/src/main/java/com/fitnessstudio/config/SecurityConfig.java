@@ -78,8 +78,18 @@ public class SecurityConfig {
                                 "/api/memberships/plans/**")
                         .hasRole("OWNER")
 
+                        // Partial payment authorization: OWNER only
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/memberships/*/authorize-partial-payment")
+                        .hasRole("OWNER")
+
                         // Membership assignment and records: OWNER and STAFF
                         .requestMatchers("/api/memberships/**")
+                        .hasAnyRole("OWNER", "STAFF")
+
+                        // Payment records: OWNER and STAFF
+                        .requestMatchers("/api/payments/**")
                         .hasAnyRole("OWNER", "STAFF")
 
                         // Deny all other endpoints
