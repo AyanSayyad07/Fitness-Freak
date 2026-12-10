@@ -1,6 +1,7 @@
 
 import { useState } from 'react'
 import { getDashboardSummary } from './services/api'
+import ClientsPage from './ClientsPage'
 import './App.css'
 
 const navigation = [
