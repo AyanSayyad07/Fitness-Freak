@@ -1,14 +1,15 @@
 
 import { useState } from 'react'
+import { getDashboardSummary } from './services/api'
 import './App.css'
 
 const navigation = [
   { name: 'Dashboard', icon: '▦' },
   { name: 'Clients', icon: '♙' },
   { name: 'Staff', icon: '♧' },
-  { name: 'Memberships', icon: '▤' },
+  { name: 'Memberships', icon: '◇' },
   { name: 'Attendance', icon: '◷' },
-  { name: 'Yoga Classes', icon: '◉' },
+  { name: 'Yoga Classes', icon: '◎' },
   { name: 'Personal Training', icon: '♧' },
   { name: 'Payments', icon: '₹' },
   { name: 'Reports', icon: '▥' },
@@ -16,13 +17,117 @@ const navigation = [
 ]
 
 function App() {
+  const [credentials, setCredentials] = useState(null)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [summary, setSummary] = useState(null)
   const [activePage, setActivePage] = useState('Dashboard')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleLogin(event) {
+    event.preventDefault()
+    setError('')
+    setLoading(true)
+
+    const loginCredentials = { email: email.trim(), password }
+
+    try {
+      const dashboardData = await getDashboardSummary(loginCredentials)
+
+      setCredentials(loginCredentials)
+      setSummary(dashboardData)
+      setPassword('')
+    } catch (err) {
+      setError(err.message || 'Unable to log in. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function handleLogout() {
+    setCredentials(null)
+    setSummary(null)
+    setEmail('')
+    setPassword('')
+    setActivePage('Dashboard')
+    setError('')
+  }
+
+  if (!credentials) {
+    return (
+      <div className="login-page">
+        <form className="login-card" onSubmit={handleLogin}>
+          <div className="login-brand-logo">F</div>
+          <h1>FITNESS FREAK</h1>
+          <p className="login-subtitle">Studio Management System</p>
+
+          <h2>Admin Login</h2>
+          <p className="login-description">
+            Sign in with your owner or staff account.
+          </p>
+
+          <label htmlFor="email">Email Address</label>
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="Enter your email"
+            required
+          />
+
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Enter your password"
+            required
+          />
+
+          {error && <div className="login-error">{error}</div>}
+
+          <button className="login-submit" type="submit" disabled={loading}>
+            {loading ? 'Signing in...' : 'Sign In'}
+          </button>
+
+          <p className="login-footer">Authorized staff only</p>
+        </form>
+      </div>
+    )
+  }
 
   const stats = [
-    { label: 'Total Clients', value: '0', icon: '♙', color: 'purple', change: 'Registered clients' },
-    { label: 'Active Memberships', value: '0', icon: '▤', color: 'green', change: 'Currently active' },
-    { label: "Today's Attendance", value: '0', icon: '◷', color: 'orange', change: 'Check-ins today' },
-    { label: 'Monthly Revenue', value: '₹0', icon: '₹', color: 'blue', change: 'This month' },
+    {
+      label: 'Total Clients',
+      value: summary?.totalClients ?? 0,
+      icon: '♙',
+      color: 'purple',
+      change: 'Registered clients',
+    },
+    {
+      label: 'Active Memberships',
+      value: summary?.activeMemberships ?? 0,
+      icon: '◇',
+      color: 'green',
+      change: 'Currently active',
+    },
+    {
+      label: "Today's Attendance",
+      value: summary?.todayCheckIns ?? 0,
+      icon: '◷',
+      color: 'orange',
+      change: 'Check-ins today',
+    },
+    {
+      label: 'Completed Payments',
+      value: summary?.completedPayments ?? 0,
+      icon: '₹',
+      color: 'blue',
+      change: 'Completed payment records',
+    },
   ]
 
   return (
@@ -53,12 +158,18 @@ function App() {
 
         <div className="sidebar-bottom">
           <div className="profile">
-            <div className="avatar">O</div>
+            <div className="avatar">
+              {credentials.email.charAt(0).toUpperCase()}
+            </div>
             <div>
-              <strong>Studio Owner</strong>
-              <span>Administrator</span>
+              <strong>{credentials.email}</strong>
+              <span>Admin account</span>
             </div>
           </div>
+
+          <button className="logout-button" onClick={handleLogout}>
+            Log Out
+          </button>
         </div>
       </aside>
 
@@ -70,8 +181,9 @@ function App() {
           </div>
 
           <div className="topbar-right">
-            <button className="notification-button" aria-label="Notifications">♧</button>
-            <div className="top-avatar">O</div>
+            <div className="top-avatar">
+              {credentials.email.charAt(0).toUpperCase()}
+            </div>
           </div>
         </header>
 
@@ -79,18 +191,18 @@ function App() {
           <>
             <section className="welcome-section">
               <div>
-                <h2>Welcome back, Owner! 👋</h2>
+                <h2>Welcome back!</h2>
                 <p>Here's what's happening at your fitness studio today.</p>
               </div>
-              <div className="date-label">
-                <span>●</span> Studio Overview
-              </div>
+              <div className="date-label">Studio Overview</div>
             </section>
 
             <section className="stats-grid">
               {stats.map((stat) => (
                 <div className="stat-card" key={stat.label}>
-                  <div className={`stat-icon ${stat.color}`}>{stat.icon}</div>
+                  <div className={`stat-icon ${stat.color}`}>
+                    {stat.icon}
+                  </div>
                   <div className="stat-label">{stat.label}</div>
                   <div className="stat-value">{stat.value}</div>
                   <div className="stat-change">{stat.change}</div>
@@ -102,26 +214,19 @@ function App() {
               <div className="panel revenue-panel">
                 <div className="panel-header">
                   <div>
-                    <h3>Revenue Overview</h3>
-                    <p>Your studio's financial performance</p>
+                    <h3>Studio Overview</h3>
+                    <p>Current studio activity</p>
                   </div>
-                  <span className="period-label">This Month</span>
                 </div>
 
-                <div className="revenue-total">₹0</div>
-                <div className="revenue-caption">Total revenue this month</div>
+                <div className="revenue-total">
+                  {summary?.newLeads ?? 0}
+                </div>
+                <div className="revenue-caption">New leads</div>
 
-                <div className="empty-chart">
-                  <div className="chart-lines">
-                    <span>₹10k</span>
-                    <span>₹7.5k</span>
-                    <span>₹5k</span>
-                    <span>₹2.5k</span>
-                    <span>₹0</span>
-                  </div>
-                  <div className="chart-placeholder">
-                    <span>No revenue data available yet</span>
-                  </div>
+                <div className="empty-state">
+                  <strong>Yoga Sessions Today</strong>
+                  <p>{summary?.todayYogaSessions ?? 0} scheduled sessions</p>
                 </div>
               </div>
 
@@ -133,16 +238,16 @@ function App() {
                   </div>
                 </div>
 
-                <div className="attendance-number">0</div>
-                <p className="attendance-caption">Members checked in today</p>
-
-                <div className="attendance-progress">
-                  <div style={{ width: '0%' }}></div>
+                <div className="attendance-number">
+                  {summary?.todayCheckIns ?? 0}
                 </div>
+                <p className="attendance-caption">
+                  Members checked in today
+                </p>
 
                 <div className="attendance-footer">
-                  <span>Gym: 0</span>
-                  <span>Yoga: 0</span>
+                  <span>Yoga sessions: {summary?.todayYogaSessions ?? 0}</span>
+                  <span>New leads: {summary?.newLeads ?? 0}</span>
                 </div>
               </div>
             </section>
@@ -161,9 +266,11 @@ function App() {
 
                 <div className="empty-state">
                   <div className="empty-icon">♙</div>
-                  <strong>No clients yet</strong>
-                  <p>New client registrations will appear here.</p>
-                  <button onClick={() => setActivePage('Clients')}>Manage Clients</button>
+                  <strong>Client management</strong>
+                  <p>View and manage your studio clients.</p>
+                  <button onClick={() => setActivePage('Clients')}>
+                    Manage Clients
+                  </button>
                 </div>
               </div>
 
@@ -179,10 +286,12 @@ function App() {
                 </div>
 
                 <div className="empty-state">
-                  <div className="empty-icon">◷</div>
-                  <strong>No upcoming classes</strong>
-                  <p>Scheduled yoga batches will appear here.</p>
-                  <button onClick={() => setActivePage('Yoga Classes')}>Manage Classes</button>
+                  <div className="empty-icon">◎</div>
+                  <strong>Yoga class management</strong>
+                  <p>Manage your scheduled yoga batches.</p>
+                  <button onClick={() => setActivePage('Yoga Classes')}>
+                    Manage Classes
+                  </button>
                 </div>
               </div>
             </section>
@@ -191,8 +300,13 @@ function App() {
           <section className="panel page-placeholder">
             <div className="empty-icon">▦</div>
             <h3>{activePage}</h3>
-            <p>This module will be developed and connected to the backend in the next steps.</p>
-            <button onClick={() => setActivePage('Dashboard')}>Back to Dashboard</button>
+            <p>
+              This module will be developed and connected to the backend
+              in the next steps.
+            </p>
+            <button onClick={() => setActivePage('Dashboard')}>
+              Back to Dashboard
+            </button>
           </section>
         )}
 
