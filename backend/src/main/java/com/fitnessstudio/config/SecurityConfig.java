@@ -1,4 +1,3 @@
-
 package com.fitnessstudio.config;
 
 import org.springframework.context.annotation.Bean;
@@ -24,32 +23,45 @@ public class SecurityConfig {
                 .authenticationProvider(authenticationProvider)
                 .authorizeHttpRequests(auth -> auth
 
+                        // General error endpoint
                         .requestMatchers("/error").permitAll()
+
+                        // Public account activation
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/auth/activate")
+                        .permitAll()
 
                         // Dashboard: OWNER and STAFF
                         .requestMatchers("/api/dashboard/**")
                         .hasAnyRole("OWNER", "STAFF")
 
-                        // Client management
-                        .requestMatchers(HttpMethod.DELETE, "/api/clients/**")
+                        // Client deletion: OWNER only
+                        .requestMatchers(
+                                HttpMethod.DELETE,
+                                "/api/clients/**")
                         .hasRole("OWNER")
 
-                        .requestMatchers("/api/clients", "/api/clients/**")
+                        // Client management: OWNER and STAFF
+                        .requestMatchers(
+                                "/api/clients",
+                                "/api/clients/**")
                         .hasAnyRole("OWNER", "STAFF")
 
-                        // Membership plan viewing: all authenticated roles
+                        // Membership plan viewing: all roles
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/memberships/plans",
                                 "/api/memberships/plans/**")
                         .hasAnyRole("OWNER", "STAFF", "CLIENT")
 
-                        // Membership plan creation and updates: OWNER only
+                        // Membership plan creation: OWNER only
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/memberships/plans")
                         .hasRole("OWNER")
 
+                        // Membership plan updates: OWNER only
                         .requestMatchers(
                                 HttpMethod.PUT,
                                 "/api/memberships/plans/**")
@@ -59,8 +71,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/memberships/**")
                         .hasAnyRole("OWNER", "STAFF")
 
-                        // Deny anything not explicitly permitted above
+                        // Deny all other endpoints
                         .anyRequest().denyAll())
+
                 .httpBasic(basic -> {
                 })
                 .formLogin(form -> form.disable());
@@ -78,7 +91,8 @@ public class SecurityConfig {
             DatabaseUserDetailsService userDetailsService,
             PasswordEncoder passwordEncoder) {
 
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        DaoAuthenticationProvider provider =
+                new DaoAuthenticationProvider(userDetailsService);
 
         provider.setPasswordEncoder(passwordEncoder);
 
