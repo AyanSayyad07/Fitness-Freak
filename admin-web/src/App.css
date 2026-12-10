@@ -548,3 +548,139 @@
     flex-direction: column;
   }
 }
+/* Login Page */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #f6f7fb;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 40px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(30, 35, 70, 0.10);
+}
+
+.login-brand-logo {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: #7562e9;
+  color: white;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.login-card h1 {
+  margin: 0;
+  text-align: center;
+  color: #202437;
+  font-size: 22px;
+  letter-spacing: 1px;
+}
+
+.login-subtitle {
+  margin: 6px 0 30px;
+  text-align: center;
+  color: #85899b;
+  font-size: 12px;
+}
+
+.login-card h2 {
+  margin-bottom: 6px;
+  color: #202437;
+  font-size: 22px;
+}
+
+.login-description {
+  margin: 0 0 24px;
+  color: #85899b;
+  font-size: 14px;
+}
+
+.login-card label {
+  display: block;
+  margin: 16px 0 8px;
+  color: #35394d;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.login-card input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #e0e2eb;
+  border-radius: 8px;
+  outline: none;
+  font: inherit;
+  font-size: 14px;
+}
+
+.login-card input:focus {
+  border-color: #7562e9;
+  box-shadow: 0 0 0 3px rgba(117, 98, 233, 0.10);
+}
+
+.login-submit {
+  width: 100%;
+  margin-top: 24px;
+  padding: 13px;
+  border: none;
+  border-radius: 8px;
+  background: #7562e9;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-submit:hover {
+  background: #6552d5;
+}
+
+.login-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.login-error {
+  margin-top: 16px;
+  padding: 11px;
+  border-radius: 8px;
+  background: #fff0f0;
+  color: #c03939;
+  font-size: 13px;
+}
+
+.login-footer {
+  margin: 22px 0 0;
+  text-align: center;
+  color: #999daf;
+  font-size: 12px;
+}
+
+.logout-button {
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 7px;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+}
+
+.logout-button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
