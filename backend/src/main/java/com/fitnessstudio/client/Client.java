@@ -1,4 +1,3 @@
-
 package com.fitnessstudio.client;
 
 import com.fitnessstudio.user.User;
@@ -18,6 +17,10 @@ public class Client {
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", unique = true)
     private User user;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private ClientStatus status = ClientStatus.ACTIVE;
 
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
@@ -68,6 +71,14 @@ public class Client {
 
     public void setUser(User user) {
         this.user = user;
+    }
+
+    public ClientStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(ClientStatus status) {
+        this.status = status;
     }
 
     public LocalDate getDateOfBirth() {
