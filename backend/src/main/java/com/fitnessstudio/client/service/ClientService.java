@@ -1,3 +1,4 @@
+
 package com.fitnessstudio.client.service;
 
 import com.fitnessstudio.client.Client;
@@ -44,7 +45,7 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     public List<ClientResponse> getAllClients() {
-        return clientRepository.findAllByStatus(ClientStatus.ACTIVE)
+        return clientRepository.findAll()
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -222,6 +223,26 @@ public class ClientService {
 
         client.setStatus(ClientStatus.INACTIVE);
 
+        clientRepository.save(client);
+    }
+
+    public void reactivateClient(UUID clientId) {
+
+        Client client = clientRepository.findById(clientId)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Client not found"
+                        ));
+
+        if (client.getStatus() == ClientStatus.ACTIVE) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This client is already active."
+            );
+        }
+
+        client.setStatus(ClientStatus.ACTIVE);
         clientRepository.save(client);
     }
 
