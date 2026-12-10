@@ -5,6 +5,7 @@ import {
   createClient,
   updateClient,
   deleteClient,
+  reactivateClient,
 } from './services/api'
 
 const emptyForm = {
@@ -22,6 +23,7 @@ const emptyForm = {
 function ClientsPage({ credentials }) {
   const [clients, setClients] = useState([])
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
   const [form, setForm] = useState(emptyForm)
   const [editingId, setEditingId] = useState(null)
   const [showForm, setShowForm] = useState(false)
@@ -122,9 +124,9 @@ function ClientsPage({ credentials }) {
     }
   }
 
-  async function handleDelete(client) {
+  async function handleDeactivate(client) {
     const confirmed = window.confirm(
-      `Are you sure you want to delete ${client.fullName}?`
+      `Are you sure you want to deactivate ${client.fullName}?`
     )
 
     if (!confirmed) return
@@ -134,22 +136,53 @@ function ClientsPage({ credentials }) {
 
     try {
       await deleteClient(credentials, client.id)
-      setSuccess('Client deleted successfully.')
+      setSuccess('Client deactivated successfully.')
       await loadClients()
     } catch (err) {
-      setError(err.message || 'Unable to delete client.')
+      setError(err.message || 'Unable to deactivate client.')
+    }
+  }
+
+  async function handleReactivate(client) {
+    const confirmed = window.confirm(
+      `Are you sure you want to reactivate ${client.fullName}?`
+    )
+
+    if (!confirmed) return
+
+    setError('')
+    setSuccess('')
+
+    try {
+      await reactivateClient(credentials, client.id)
+      setSuccess('Client reactivated successfully.')
+      await loadClients()
+    } catch (err) {
+      setError(err.message || 'Unable to reactivate client.')
     }
   }
 
   const filteredClients = clients.filter((client) => {
     const searchText = search.toLowerCase()
 
-    return (
+    const matchesSearch =
       (client.fullName || '').toLowerCase().includes(searchText) ||
       (client.email || '').toLowerCase().includes(searchText) ||
       (client.phone || '').toLowerCase().includes(searchText)
-    )
+
+    const matchesStatus =
+      statusFilter === 'ALL' || client.status === statusFilter
+
+    return matchesSearch && matchesStatus
   })
+
+  const activeCount = clients.filter(
+    (client) => client.status === 'ACTIVE'
+  ).length
+
+  const inactiveCount = clients.filter(
+    (client) => client.status === 'INACTIVE'
+  ).length
 
   return (
     <section className="clients-page">
@@ -177,12 +210,41 @@ function ClientsPage({ credentials }) {
         <span>{filteredClients.length} clients</span>
       </div>
 
+      <div className="client-status-filters">
+        <button
+          className={statusFilter === 'ALL' ? 'active' : ''}
+          onClick={() => setStatusFilter('ALL')}
+        >
+          All ({clients.length})
+        </button>
+
+        <button
+          className={statusFilter === 'ACTIVE' ? 'active' : ''}
+          onClick={() => setStatusFilter('ACTIVE')}
+        >
+          Active ({activeCount})
+        </button>
+
+        <button
+          className={statusFilter === 'INACTIVE' ? 'active' : ''}
+          onClick={() => setStatusFilter('INACTIVE')}
+        >
+          Inactive ({inactiveCount})
+        </button>
+      </div>
+
       <div className="panel clients-table-panel">
         {loading ? (
           <div className="clients-message">Loading clients...</div>
         ) : filteredClients.length === 0 ? (
           <div className="clients-message">
-            {search ? 'No matching clients found.' : 'No clients registered yet.'}
+            {search
+              ? 'No matching clients found.'
+              : statusFilter === 'INACTIVE'
+                ? 'No inactive clients found.'
+                : statusFilter === 'ACTIVE'
+                  ? 'No active clients found.'
+                  : 'No clients registered yet.'}
           </div>
         ) : (
           <div className="clients-table-wrapper">
@@ -193,6 +255,7 @@ function ClientsPage({ credentials }) {
                   <th>Email</th>
                   <th>Phone</th>
                   <th>Gender</th>
+                  <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -204,6 +267,19 @@ function ClientsPage({ credentials }) {
                     <td>{client.email || '—'}</td>
                     <td>{client.phone || '—'}</td>
                     <td>{client.gender || '—'}</td>
+
+                    <td>
+                      <span
+                        className={`client-status-badge ${
+                          client.status === 'ACTIVE'
+                            ? 'status-active'
+                            : 'status-inactive'
+                        }`}
+                      >
+                        {client.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+
                     <td>
                       <div className="client-actions">
                         <button
@@ -213,12 +289,21 @@ function ClientsPage({ credentials }) {
                           Edit
                         </button>
 
-                        <button
-                          className="delete-client-button"
-                          onClick={() => handleDelete(client)}
-                        >
-                          Delete
-                        </button>
+                        {client.status === 'ACTIVE' ? (
+                          <button
+                            className="delete-client-button"
+                            onClick={() => handleDeactivate(client)}
+                          >
+                            Deactivate
+                          </button>
+                        ) : (
+                          <button
+                            className="reactivate-client-button"
+                            onClick={() => handleReactivate(client)}
+                          >
+                            Reactivate
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

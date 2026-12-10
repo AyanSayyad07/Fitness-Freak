@@ -1228,3 +1228,75 @@ button {
     padding: 28px 22px;
   }
 }
+
+/* Client Active / Inactive Status */
+
+.client-status-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.client-status-filters button {
+  padding: 9px 16px;
+  border: 1px solid #e0e5ed;
+  border-radius: 8px;
+  background: white;
+  color: #667085;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.client-status-filters button:hover {
+  border-color: #7057e8;
+  color: #7057e8;
+}
+
+.client-status-filters button.active {
+  border-color: #7057e8;
+  background: #f1efff;
+  color: #7057e8;
+}
+
+.client-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.client-status-badge.status-active {
+  background: #e8f8ef;
+  color: #16834c;
+}
+
+.client-status-badge.status-inactive {
+  background: #fff0f0;
+  color: #bd3737;
+}
+
+.reactivate-client-button {
+  padding: 8px 12px;
+  border: 1px solid #ccebd9;
+  border-radius: 7px;
+  background: #eaf8ef;
+  color: #16834c;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.reactivate-client-button:hover {
+  background: #d8f2e2;
+}
+
+.client-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
