@@ -114,6 +114,69 @@ public class PaymentService {
         return savedPayment;
     }
 
+    public void authorizePartialPayment(
+            UUID membershipId,
+            String authenticatedEmail) {
+
+        ClientMembership membership = membershipRepository
+                .findByIdForUpdate(membershipId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Membership not found"
+                ));
+
+        User owner = userRepository
+                .findByEmailIgnoreCase(authenticatedEmail.trim())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Authenticated user not found"
+                ));
+
+        if (!"OWNER".equals(owner.getRole().name())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the owner can authorize partial payment"
+            );
+        }
+
+        if (membership.getClient().getStatus() != ClientStatus.ACTIVE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot activate a membership for an inactive client"
+            );
+        }
+
+        if (membership.getStatus() != MembershipStatus.PENDING) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Only pending memberships can be authorized"
+            );
+        }
+
+        BigDecimal paidAmount = membership.getPaidAmount();
+        BigDecimal totalAmount = membership.getTotalAmount();
+
+        if (paidAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A partial payment must be received before authorization"
+            );
+        }
+
+        if (paidAmount.compareTo(totalAmount) >= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "This membership does not have an outstanding balance"
+            );
+        }
+
+        membership.setPartialPaymentAuthorizedBy(owner);
+        membership.setActivatedBy(owner);
+        membership.setStatus(MembershipStatus.ACTIVE);
+
+        membershipRepository.save(membership);
+    }
+
     @Transactional(readOnly = true)
     public Payment getPaymentById(UUID paymentId) {
         return paymentRepository.findById(paymentId)
