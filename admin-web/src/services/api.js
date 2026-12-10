@@ -19,22 +19,41 @@ export async function apiRequest(endpoint, credentials, options = {}) {
     headers.Authorization = `Basic ${encodedCredentials}`
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  })
+  let response
 
-  if (response.status === 401) {
-    throw new Error('Invalid email or password.')
-  }
-
-  if (response.status === 403) {
-    throw new Error('You do not have permission to perform this action.')
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    })
+  } catch {
+    throw new Error(
+      'Unable to connect to the server. Please try again.'
+    )
   }
 
   if (!response.ok) {
-    const errorText = await response.text()
-    throw new Error(errorText || `API request failed: ${response.status}`)
+    let errorMessage = 'Something went wrong. Please try again.'
+
+    try {
+      const errorData = await response.json()
+
+      if (errorData.message) {
+        errorMessage = errorData.message
+      } else if (errorData.status === 401) {
+        errorMessage = 'Incorrect email or password.'
+      } else if (errorData.status === 403) {
+        errorMessage = "You don't have permission to perform this action."
+      }
+    } catch {
+      if (response.status === 401) {
+        errorMessage = 'Incorrect email or password.'
+      } else if (response.status === 403) {
+        errorMessage = "You don't have permission to perform this action."
+      }
+    }
+
+    throw new Error(errorMessage)
   }
 
   const responseText = await response.text()
