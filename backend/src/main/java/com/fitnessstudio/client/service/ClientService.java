@@ -5,12 +5,14 @@ import com.fitnessstudio.client.Client;
 import com.fitnessstudio.client.ClientRepository;
 import com.fitnessstudio.client.dto.ClientResponse;
 import com.fitnessstudio.client.dto.CreateClientRequest;
+import com.fitnessstudio.notification.AccountInvitationEvent;
 import com.fitnessstudio.user.Role;
 import com.fitnessstudio.user.User;
 import com.fitnessstudio.user.UserRepository;
 import com.fitnessstudio.user.UserStatus;
 import com.fitnessstudio.user.activation.ActivationTokenService;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,15 +28,18 @@ public class ClientService {
     private final ClientRepository clientRepository;
     private final UserRepository userRepository;
     private final ActivationTokenService activationTokenService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ClientService(
             ClientRepository clientRepository,
             UserRepository userRepository,
-            ActivationTokenService activationTokenService) {
+            ActivationTokenService activationTokenService,
+            ApplicationEventPublisher eventPublisher) {
 
         this.clientRepository = clientRepository;
         this.userRepository = userRepository;
         this.activationTokenService = activationTokenService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -63,6 +68,7 @@ public class ClientService {
     public ClientResponse createClient(CreateClientRequest request) {
 
         String email = request.email().trim();
+        String fullName = request.fullName().trim();
 
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(
@@ -72,7 +78,7 @@ public class ClientService {
         }
 
         User user = new User();
-        user.setFullName(request.fullName().trim());
+        user.setFullName(fullName);
         user.setEmail(email);
         user.setPhone(request.phone());
         user.setRole(Role.CLIENT);
@@ -102,7 +108,19 @@ public class ClientService {
         client.setEmergencyContactPhone(request.emergencyContactPhone());
         client.setNotes(request.notes());
 
-        return toResponse(clientRepository.save(client));
+        Client savedClient = clientRepository.save(client);
+
+        // Publish invitation event after creating the client.
+        // The listener sends the email after the transaction commits.
+        eventPublisher.publishEvent(
+                new AccountInvitationEvent(
+                        savedUser.getEmail(),
+                        savedUser.getFullName(),
+                        activationToken
+                )
+        );
+
+        return toResponse(savedClient);
     }
 
     public ClientResponse updateClient(
