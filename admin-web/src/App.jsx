@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { getDashboardSummary } from './services/api'
 import ClientsPage from './ClientsPage'
+import StaffPage from './StaffPage'
 import './App.css'
 
 const navigation = [
@@ -193,6 +194,8 @@ function App() {
 
         {activePage === 'Clients' ? (
           <ClientsPage credentials={credentials} />
+        ) : activePage === 'Staff' ? (
+          <StaffPage credentials={credentials} />
         ) : activePage === 'Dashboard' ? (
           <>
             <section className="welcome-section">
