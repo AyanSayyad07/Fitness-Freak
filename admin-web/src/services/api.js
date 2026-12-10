@@ -9,9 +9,11 @@ export async function apiRequest(endpoint, credentials, options = {}) {
 
   if (credentials?.email && credentials?.password) {
     const encodedCredentials = btoa(
-      unescape(encodeURIComponent(
-        `${credentials.email}:${credentials.password}`
-      ))
+      unescape(
+        encodeURIComponent(
+          `${credentials.email}:${credentials.password}`
+        )
+      )
     )
 
     headers.Authorization = `Basic ${encodedCredentials}`
@@ -36,7 +38,16 @@ export async function apiRequest(endpoint, credentials, options = {}) {
   }
 
   const responseText = await response.text()
-  return responseText ? JSON.parse(responseText) : null
+
+  if (!responseText) {
+    return null
+  }
+
+  try {
+    return JSON.parse(responseText)
+  } catch {
+    return responseText
+  }
 }
 
 export function getDashboardSummary(credentials) {
@@ -75,5 +86,12 @@ export function createStaff(credentials, staffData) {
   return apiRequest('/api/staff', credentials, {
     method: 'POST',
     body: JSON.stringify(staffData),
+  })
+}
+
+export function activateAccount(token, newPassword) {
+  return apiRequest('/api/auth/activate', null, {
+    method: 'POST',
+    body: JSON.stringify({ token, newPassword }),
   })
 }
