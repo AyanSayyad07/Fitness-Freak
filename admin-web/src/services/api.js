@@ -1,16 +1,20 @@
+
 const API_BASE_URL = 'http://localhost:8081'
 
-export async function apiRequest(endpoint, options = {}) {
-  const username = sessionStorage.getItem('username')
-  const password = sessionStorage.getItem('password')
-
+export async function apiRequest(endpoint, credentials, options = {}) {
   const headers = {
     'Content-Type': 'application/json',
     ...options.headers,
   }
 
-  if (username && password) {
-    headers.Authorization = `Basic ${btoa(`${username}:${password}`)}`
+  if (credentials?.email && credentials?.password) {
+    const encodedCredentials = btoa(
+      unescape(encodeURIComponent(
+        `${credentials.email}:${credentials.password}`
+      ))
+    )
+
+    headers.Authorization = `Basic ${encodedCredentials}`
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -19,11 +23,11 @@ export async function apiRequest(endpoint, options = {}) {
   })
 
   if (response.status === 401) {
-    throw new Error('Invalid login credentials or session expired.')
+    throw new Error('Invalid email or password.')
   }
 
   if (response.status === 403) {
-    throw new Error('You do not have permission to access this resource.')
+    throw new Error('Your account does not have admin access.')
   }
 
   if (!response.ok) {
@@ -33,6 +37,6 @@ export async function apiRequest(endpoint, options = {}) {
   return response.json()
 }
 
-export function getDashboardSummary() {
-  return apiRequest('/api/dashboard/summary')
+export function getDashboardSummary(credentials) {
+  return apiRequest('/api/dashboard/summary', credentials)
 }
