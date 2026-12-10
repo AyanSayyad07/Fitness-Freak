@@ -1,3 +1,4 @@
+
 package com.fitnessstudio.client.service;
 
 import com.fitnessstudio.client.Client;
@@ -8,6 +9,8 @@ import com.fitnessstudio.user.Role;
 import com.fitnessstudio.user.User;
 import com.fitnessstudio.user.UserRepository;
 import com.fitnessstudio.user.UserStatus;
+import com.fitnessstudio.user.activation.ActivationTokenService;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,12 +25,16 @@ public class ClientService {
 
     private final ClientRepository clientRepository;
     private final UserRepository userRepository;
+    private final ActivationTokenService activationTokenService;
 
     public ClientService(
             ClientRepository clientRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            ActivationTokenService activationTokenService) {
+
         this.clientRepository = clientRepository;
         this.userRepository = userRepository;
+        this.activationTokenService = activationTokenService;
     }
 
     @Transactional(readOnly = true)
