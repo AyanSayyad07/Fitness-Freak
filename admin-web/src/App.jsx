@@ -31,7 +31,10 @@ function App() {
     setError('')
     setLoading(true)
 
-    const loginCredentials = { email: email.trim(), password }
+    const loginCredentials = {
+      email: email.trim(),
+      password,
+    }
 
     try {
       const dashboardData = await getDashboardSummary(loginCredentials)
@@ -188,7 +191,9 @@ function App() {
           </div>
         </header>
 
-        {activePage === 'Dashboard' ? (
+        {activePage === 'Clients' ? (
+          <ClientsPage credentials={credentials} />
+        ) : activePage === 'Dashboard' ? (
           <>
             <section className="welcome-section">
               <div>
@@ -260,7 +265,10 @@ function App() {
                     <h3>Recent Clients</h3>
                     <p>Latest registered members</p>
                   </div>
-                  <button className="view-button" onClick={() => setActivePage('Clients')}>
+                  <button
+                    className="view-button"
+                    onClick={() => setActivePage('Clients')}
+                  >
                     View All →
                   </button>
                 </div>
@@ -281,7 +289,10 @@ function App() {
                     <h3>Upcoming Classes</h3>
                     <p>Your scheduled yoga sessions</p>
                   </div>
-                  <button className="view-button" onClick={() => setActivePage('Yoga Classes')}>
+                  <button
+                    className="view-button"
+                    onClick={() => setActivePage('Yoga Classes')}
+                  >
                     View All →
                   </button>
                 </div>
