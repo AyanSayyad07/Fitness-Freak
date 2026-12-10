@@ -1,8 +1,8 @@
-
 package com.fitnessstudio.client.service;
 
 import com.fitnessstudio.client.Client;
 import com.fitnessstudio.client.ClientRepository;
+import com.fitnessstudio.client.ClientStatus;
 import com.fitnessstudio.client.dto.ClientResponse;
 import com.fitnessstudio.client.dto.CreateClientRequest;
 import com.fitnessstudio.notification.AccountInvitationEvent;
@@ -44,7 +44,7 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     public List<ClientResponse> getAllClients() {
-        return clientRepository.findAll()
+        return clientRepository.findAllByStatus(ClientStatus.ACTIVE)
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -52,17 +52,26 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     public ClientResponse getClientById(UUID clientId) {
-        return toResponse(findClient(clientId));
+        return toResponse(findActiveClient(clientId));
     }
 
     @Transactional(readOnly = true)
     public Client getClientByUserId(UUID userId) {
-        return clientRepository.findByUserId(userId)
+        Client client = clientRepository.findByUserId(userId)
                 .orElseThrow(() ->
                         new ResponseStatusException(
                                 HttpStatus.NOT_FOUND,
                                 "Client not found"
                         ));
+
+        if (client.getStatus() != ClientStatus.ACTIVE) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Active client not found"
+            );
+        }
+
+        return client;
     }
 
     public ClientResponse createClient(CreateClientRequest request) {
@@ -70,48 +79,94 @@ public class ClientService {
         String email = request.email().trim();
         String fullName = request.fullName().trim();
 
-        if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "A user with this email already exists"
-            );
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElse(null);
+
+        if (user != null) {
+
+            if (user.getRole() != Role.CLIENT) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This email is already registered to another user."
+                );
+            }
+
+            Client existingClient = clientRepository.findByUserId(user.getId())
+                    .orElseThrow(() ->
+                            new ResponseStatusException(
+                                    HttpStatus.CONFLICT,
+                                    "An account with this email already exists."
+                            ));
+
+            if (existingClient.getStatus() != ClientStatus.INACTIVE) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This client is already active."
+                );
+            }
+
+            user.setFullName(fullName);
+            user.setPhone(request.phone());
+
+            updateClientDetails(existingClient, request);
+            existingClient.setStatus(ClientStatus.ACTIVE);
+
+            if (user.getStatus() == UserStatus.PENDING) {
+
+                String activationToken =
+                        activationTokenService.generateToken();
+
+                user.setActivationTokenHash(
+                        activationTokenService.hashToken(activationToken)
+                );
+
+                user.setActivationExpiresAt(
+                        activationTokenService.getTokenExpiry()
+                );
+
+                eventPublisher.publishEvent(
+                        new AccountInvitationEvent(
+                                user.getEmail(),
+                                user.getFullName(),
+                                activationToken
+                        )
+                );
+            }
+
+            userRepository.save(user);
+
+            Client savedClient = clientRepository.save(existingClient);
+
+            return toResponse(savedClient);
         }
 
-        User user = new User();
-        user.setFullName(fullName);
-        user.setEmail(email);
-        user.setPhone(request.phone());
-        user.setRole(Role.CLIENT);
-        user.setStatus(UserStatus.PENDING);
+        User newUser = new User();
+        newUser.setFullName(fullName);
+        newUser.setEmail(email);
+        newUser.setPhone(request.phone());
+        newUser.setRole(Role.CLIENT);
+        newUser.setStatus(UserStatus.PENDING);
 
-        // Generate a secure activation token
         String activationToken = activationTokenService.generateToken();
 
-        // Store only the token hash in the database
-        user.setActivationTokenHash(
+        newUser.setActivationTokenHash(
                 activationTokenService.hashToken(activationToken)
         );
 
-        // Set token expiry to 24 hours
-        user.setActivationExpiresAt(
+        newUser.setActivationExpiresAt(
                 activationTokenService.getTokenExpiry()
         );
 
-        User savedUser = userRepository.save(user);
+        User savedUser = userRepository.save(newUser);
 
         Client client = new Client();
         client.setUser(savedUser);
-        client.setDateOfBirth(request.dateOfBirth());
-        client.setGender(request.gender());
-        client.setAddress(request.address());
-        client.setEmergencyContactName(request.emergencyContactName());
-        client.setEmergencyContactPhone(request.emergencyContactPhone());
-        client.setNotes(request.notes());
+        client.setStatus(ClientStatus.ACTIVE);
+
+        updateClientDetails(client, request);
 
         Client savedClient = clientRepository.save(client);
 
-        // Publish invitation event after creating the client.
-        // The listener sends the email after the transaction commits.
         eventPublisher.publishEvent(
                 new AccountInvitationEvent(
                         savedUser.getEmail(),
@@ -127,14 +182,13 @@ public class ClientService {
             UUID clientId,
             CreateClientRequest request) {
 
-        Client client = findClient(clientId);
-
+        Client client = findActiveClient(clientId);
         User user = client.getUser();
 
         if (user == null) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "This client has no linked user account. Account linking is required before updating."
+                    "This client has no linked user account."
             );
         }
 
@@ -147,7 +201,7 @@ public class ClientService {
                 userRepository.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "A user with this email already exists"
+                    "A user with this email already exists."
             );
         }
 
@@ -155,12 +209,7 @@ public class ClientService {
         user.setEmail(email);
         user.setPhone(request.phone());
 
-        client.setDateOfBirth(request.dateOfBirth());
-        client.setGender(request.gender());
-        client.setAddress(request.address());
-        client.setEmergencyContactName(request.emergencyContactName());
-        client.setEmergencyContactPhone(request.emergencyContactPhone());
-        client.setNotes(request.notes());
+        updateClientDetails(client, request);
 
         userRepository.save(user);
 
@@ -168,17 +217,43 @@ public class ClientService {
     }
 
     public void deleteClient(UUID clientId) {
-        Client client = findClient(clientId);
-        clientRepository.delete(client);
+
+        Client client = findActiveClient(clientId);
+
+        client.setStatus(ClientStatus.INACTIVE);
+
+        clientRepository.save(client);
     }
 
-    private Client findClient(UUID clientId) {
-        return clientRepository.findById(clientId)
+    private void updateClientDetails(
+            Client client,
+            CreateClientRequest request) {
+
+        client.setDateOfBirth(request.dateOfBirth());
+        client.setGender(request.gender());
+        client.setAddress(request.address());
+        client.setEmergencyContactName(request.emergencyContactName());
+        client.setEmergencyContactPhone(request.emergencyContactPhone());
+        client.setNotes(request.notes());
+    }
+
+    private Client findActiveClient(UUID clientId) {
+
+        Client client = clientRepository.findById(clientId)
                 .orElseThrow(() ->
                         new ResponseStatusException(
                                 HttpStatus.NOT_FOUND,
                                 "Client not found"
                         ));
+
+        if (client.getStatus() != ClientStatus.ACTIVE) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Active client not found"
+            );
+        }
+
+        return client;
     }
 
     private ClientResponse toResponse(Client client) {
@@ -202,6 +277,7 @@ public class ClientService {
                 client.getEmergencyContactName(),
                 client.getEmergencyContactPhone(),
                 client.getNotes(),
+                client.getStatus(),
                 client.getCreatedAt(),
                 client.getUpdatedAt()
         );
