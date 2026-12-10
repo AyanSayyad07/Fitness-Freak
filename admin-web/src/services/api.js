@@ -27,16 +27,42 @@ export async function apiRequest(endpoint, credentials, options = {}) {
   }
 
   if (response.status === 403) {
-    throw new Error('Your account does not have admin access.')
+    throw new Error('You do not have permission to perform this action.')
   }
 
   if (!response.ok) {
-    throw new Error(`API request failed: ${response.status}`)
+    const errorText = await response.text()
+    throw new Error(errorText || `API request failed: ${response.status}`)
   }
 
-  return response.json()
+  const responseText = await response.text()
+  return responseText ? JSON.parse(responseText) : null
 }
 
 export function getDashboardSummary(credentials) {
   return apiRequest('/api/dashboard/summary', credentials)
+}
+
+export function getClients(credentials) {
+  return apiRequest('/api/clients', credentials)
+}
+
+export function createClient(credentials, clientData) {
+  return apiRequest('/api/clients', credentials, {
+    method: 'POST',
+    body: JSON.stringify(clientData),
+  })
+}
+
+export function updateClient(credentials, clientId, clientData) {
+  return apiRequest(`/api/clients/${clientId}`, credentials, {
+    method: 'PUT',
+    body: JSON.stringify(clientData),
+  })
+}
+
+export function deleteClient(credentials, clientId) {
+  return apiRequest(`/api/clients/${clientId}`, credentials, {
+    method: 'DELETE',
+  })
 }
