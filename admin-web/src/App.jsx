@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { getDashboardSummary } from './services/api'
 import ClientsPage from './ClientsPage'
 import StaffPage from './StaffPage'
+import ActivationPage from './ActivationPage'
 import './App.css'
 
 const navigation = [
@@ -11,7 +12,7 @@ const navigation = [
   { name: 'Staff', icon: '♧' },
   { name: 'Memberships', icon: '◇' },
   { name: 'Attendance', icon: '◷' },
-  { name: 'Yoga Classes', icon: '◎' },
+  { name: 'Yoga Classes', icon: '◉' },
   { name: 'Personal Training', icon: '♧' },
   { name: 'Payments', icon: '₹' },
   { name: 'Reports', icon: '▥' },
@@ -19,6 +20,8 @@ const navigation = [
 ]
 
 function App() {
+  const isActivationPage = window.location.pathname === '/activate'
+
   const [credentials, setCredentials] = useState(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -57,6 +60,10 @@ function App() {
     setPassword('')
     setActivePage('Dashboard')
     setError('')
+  }
+
+  if (isActivationPage) {
+    return <ActivationPage />
   }
 
   if (!credentials) {
@@ -301,7 +308,7 @@ function App() {
                 </div>
 
                 <div className="empty-state">
-                  <div className="empty-icon">◎</div>
+                  <div className="empty-icon">◉</div>
                   <strong>Yoga class management</strong>
                   <p>Manage your scheduled yoga batches.</p>
                   <button onClick={() => setActivePage('Yoga Classes')}>

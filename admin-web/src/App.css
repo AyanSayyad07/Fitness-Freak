@@ -1122,3 +1122,109 @@ button {
     padding: 15px;
   }
 }
+
+
+/* Account Activation Page */
+
+.activation-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #f3f5fa;
+}
+
+.activation-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 40px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(20, 35, 65, 0.10);
+}
+
+.activation-card h1 {
+  margin: 0 0 28px;
+  color: #263b63;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.activation-card h2 {
+  margin-bottom: 10px;
+  color: #17233b;
+  font-size: 23px;
+}
+
+.activation-card p {
+  color: #718096;
+  line-height: 1.6;
+}
+
+.activation-card label {
+  display: block;
+  margin: 20px 0 8px;
+  color: #344054;
+  font-weight: 600;
+}
+
+.activation-card input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #dce2eb;
+  border-radius: 8px;
+  font-size: 15px;
+  outline: none;
+}
+
+.activation-card input:focus {
+  border-color: #4568a8;
+  box-shadow: 0 0 0 3px rgba(69, 104, 168, 0.12);
+}
+
+.activation-hint {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.activation-error {
+  margin-top: 16px;
+  padding: 12px;
+  color: #b42318;
+  background: #fef3f2;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.activation-button {
+  display: block;
+  width: 100%;
+  margin-top: 24px;
+  padding: 14px;
+  border: none;
+  border-radius: 8px;
+  background: #263b63;
+  color: #ffffff;
+  text-align: center;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.activation-button:hover {
+  background: #1b2d4d;
+}
+
+.activation-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .activation-card {
+    padding: 28px 22px;
+  }
+}
