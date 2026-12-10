@@ -1,4 +1,7 @@
+
 package com.fitnessstudio.config;
+
+import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -8,6 +11,9 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 public class SecurityConfig {
@@ -19,59 +25,50 @@ public class SecurityConfig {
             throws Exception {
 
         http
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
                 .authenticationProvider(authenticationProvider)
                 .authorizeHttpRequests(auth -> auth
 
-                        // General error endpoint
                         .requestMatchers("/error").permitAll()
 
-                        // Public account activation
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/activate")
                         .permitAll()
 
-                        // Dashboard: OWNER and STAFF
                         .requestMatchers("/api/dashboard/**")
                         .hasAnyRole("OWNER", "STAFF")
 
-                        // Client deletion: OWNER only
                         .requestMatchers(
                                 HttpMethod.DELETE,
                                 "/api/clients/**")
                         .hasRole("OWNER")
 
-                        // Client management: OWNER and STAFF
                         .requestMatchers(
                                 "/api/clients",
                                 "/api/clients/**")
                         .hasAnyRole("OWNER", "STAFF")
 
-                        // Membership plan viewing: all roles
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/memberships/plans",
                                 "/api/memberships/plans/**")
                         .hasAnyRole("OWNER", "STAFF", "CLIENT")
 
-                        // Membership plan creation: OWNER only
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/memberships/plans")
                         .hasRole("OWNER")
 
-                        // Membership plan updates: OWNER only
                         .requestMatchers(
                                 HttpMethod.PUT,
                                 "/api/memberships/plans/**")
                         .hasRole("OWNER")
 
-                        // Membership assignment and records: OWNER and STAFF
                         .requestMatchers("/api/memberships/**")
                         .hasAnyRole("OWNER", "STAFF")
 
-                        // Deny all other endpoints
                         .anyRequest().denyAll())
 
                 .httpBasic(basic -> {
@@ -79,6 +76,31 @@ public class SecurityConfig {
                 .formLogin(form -> form.disable());
 
         return http.build();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+
+        CorsConfiguration configuration = new CorsConfiguration();
+
+        configuration.setAllowedOrigins(
+                List.of("http://localhost:5173"));
+
+        configuration.setAllowedMethods(
+                List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+
+        configuration.setAllowedHeaders(
+                List.of("Authorization", "Content-Type", "Accept"));
+
+        configuration.setAllowCredentials(false);
+        configuration.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source =
+                new UrlBasedCorsConfigurationSource();
+
+        source.registerCorsConfiguration("/**", configuration);
+
+        return source;
     }
 
     @Bean
