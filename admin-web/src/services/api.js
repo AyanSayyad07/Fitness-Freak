@@ -66,3 +66,14 @@ export function deleteClient(credentials, clientId) {
     method: 'DELETE',
   })
 }
+
+export function getStaff(credentials) {
+  return apiRequest('/api/staff', credentials)
+}
+
+export function createStaff(credentials, staffData) {
+  return apiRequest('/api/staff', credentials, {
+    method: 'POST',
+    body: JSON.stringify(staffData),
+  })
+}
