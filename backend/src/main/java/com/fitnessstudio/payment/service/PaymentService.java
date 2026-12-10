@@ -1,12 +1,25 @@
+
 package com.fitnessstudio.payment.service;
 
+import com.fitnessstudio.client.ClientStatus;
+import com.fitnessstudio.membership.ClientMembership;
+import com.fitnessstudio.membership.ClientMembershipRepository;
+import com.fitnessstudio.membership.MembershipStatus;
 import com.fitnessstudio.payment.Payment;
 import com.fitnessstudio.payment.PaymentMethod;
 import com.fitnessstudio.payment.PaymentRepository;
 import com.fitnessstudio.payment.PaymentStatus;
+import com.fitnessstudio.payment.dto.RecordPaymentRequest;
+import com.fitnessstudio.user.User;
+import com.fitnessstudio.user.UserRepository;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,19 +28,99 @@ import java.util.UUID;
 public class PaymentService {
 
     private final PaymentRepository paymentRepository;
+    private final ClientMembershipRepository membershipRepository;
+    private final UserRepository userRepository;
 
-    public PaymentService(PaymentRepository paymentRepository) {
+    public PaymentService(
+            PaymentRepository paymentRepository,
+            ClientMembershipRepository membershipRepository,
+            UserRepository userRepository) {
+
         this.paymentRepository = paymentRepository;
+        this.membershipRepository = membershipRepository;
+        this.userRepository = userRepository;
     }
 
-    public Payment recordPayment(Payment payment) {
-        return paymentRepository.save(payment);
+    public Payment recordPayment(
+            RecordPaymentRequest request,
+            String authenticatedEmail) {
+
+        ClientMembership membership = membershipRepository
+                .findByIdForUpdate(request.membershipId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Membership not found"
+                ));
+
+        if (membership.getClient().getStatus() != ClientStatus.ACTIVE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot record payment for an inactive client"
+            );
+        }
+
+        if (membership.getStatus() == MembershipStatus.CANCELLED
+                || membership.getStatus() == MembershipStatus.EXPIRED) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot record payment for a cancelled or expired membership"
+            );
+        }
+
+        User receivedBy = userRepository
+                .findByEmailIgnoreCase(authenticatedEmail.trim())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Authenticated user not found"
+                ));
+
+        BigDecimal amount = request.amount();
+
+        BigDecimal remainingAmount = membership.getTotalAmount()
+                .subtract(membership.getPaidAmount());
+
+        if (amount.compareTo(remainingAmount) > 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Payment exceeds the remaining membership balance of "
+                            + remainingAmount
+            );
+        }
+
+        Payment payment = new Payment();
+
+        payment.setMembership(membership);
+        payment.setAmount(amount);
+        payment.setPaymentMethod(request.paymentMethod());
+        payment.setPaymentStatus(PaymentStatus.COMPLETED);
+        payment.setTransactionReference(request.transactionReference());
+        payment.setNotes(request.notes());
+        payment.setReceivedBy(receivedBy);
+        payment.setPaymentDate(Instant.now());
+
+        BigDecimal updatedPaidAmount = membership.getPaidAmount()
+                .add(amount);
+
+        membership.setPaidAmount(updatedPaidAmount);
+
+        if (updatedPaidAmount.compareTo(membership.getTotalAmount()) == 0) {
+            membership.setStatus(MembershipStatus.ACTIVE);
+            membership.setActivatedBy(receivedBy);
+        }
+
+        Payment savedPayment = paymentRepository.save(payment);
+        membershipRepository.save(membership);
+
+        return savedPayment;
     }
 
     @Transactional(readOnly = true)
     public Payment getPaymentById(UUID paymentId) {
         return paymentRepository.findById(paymentId)
-                .orElseThrow(() -> new RuntimeException("Payment not found"));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Payment not found"
+                ));
     }
 
     @Transactional(readOnly = true)
