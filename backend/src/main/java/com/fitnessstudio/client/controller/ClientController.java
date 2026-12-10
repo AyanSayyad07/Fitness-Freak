@@ -47,4 +47,9 @@ public class ClientController {
     public void deleteClient(@PathVariable UUID clientId) {
         clientService.deleteClient(clientId);
     }
+
+    @PostMapping("/{clientId}/reactivate")
+    public void reactivateClient(@PathVariable UUID clientId) {
+        clientService.reactivateClient(clientId);
+    }
 }
