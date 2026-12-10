@@ -78,6 +78,19 @@ public class ClientService {
         user.setRole(Role.CLIENT);
         user.setStatus(UserStatus.PENDING);
 
+        // Generate a secure activation token
+        String activationToken = activationTokenService.generateToken();
+
+        // Store only the token hash in the database
+        user.setActivationTokenHash(
+                activationTokenService.hashToken(activationToken)
+        );
+
+        // Set token expiry to 24 hours
+        user.setActivationExpiresAt(
+                activationTokenService.getTokenExpiry()
+        );
+
         User savedUser = userRepository.save(user);
 
         Client client = new Client();
