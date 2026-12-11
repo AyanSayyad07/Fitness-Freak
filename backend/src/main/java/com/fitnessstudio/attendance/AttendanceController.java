@@ -1,7 +1,9 @@
 
 package com.fitnessstudio.attendance;
 
+import com.fitnessstudio.attendance.dto.AttendanceResponse;
 import com.fitnessstudio.attendance.service.AttendanceService;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,52 +22,93 @@ public class AttendanceController {
     }
 
     @PostMapping("/check-in/{clientId}")
-    public Attendance checkIn(
+    public AttendanceResponse checkIn(
             @PathVariable UUID clientId,
             @RequestBody(required = false) Map<String, String> request,
             Authentication authentication) {
 
         String notes = request != null ? request.get("notes") : null;
 
-        return attendanceService.checkIn(
+        return toResponse(attendanceService.checkIn(
                 clientId,
                 authentication.getName(),
                 notes
-        );
+        ));
     }
 
     @PostMapping("/check-out/{clientId}")
-    public Attendance checkOut(
+    public AttendanceResponse checkOut(
             @PathVariable UUID clientId,
             Authentication authentication) {
 
-        return attendanceService.checkOut(
+        return toResponse(attendanceService.checkOut(
                 clientId,
                 authentication.getName()
-        );
+        ));
     }
 
     @GetMapping
-    public List<Attendance> getAllAttendance() {
-        return attendanceService.getAllAttendance();
+    public List<AttendanceResponse> getAllAttendance() {
+        return attendanceService.getAllAttendance()
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @GetMapping("/active")
-    public List<Attendance> getAllActiveVisits() {
-        return attendanceService.getAllActiveVisits();
+    public List<AttendanceResponse> getAllActiveVisits() {
+        return attendanceService.getAllActiveVisits()
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @GetMapping("/client/{clientId}")
-    public List<Attendance> getClientAttendance(
+    public List<AttendanceResponse> getClientAttendance(
             @PathVariable UUID clientId) {
 
-        return attendanceService.getClientAttendance(clientId);
+        return attendanceService.getClientAttendance(clientId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @GetMapping("/{attendanceId}")
-    public Attendance getAttendanceById(
+    public AttendanceResponse getAttendanceById(
             @PathVariable UUID attendanceId) {
 
-        return attendanceService.getAttendanceById(attendanceId);
+        return toResponse(
+                attendanceService.getAttendanceById(attendanceId)
+        );
+    }
+
+    private AttendanceResponse toResponse(Attendance attendance) {
+
+        return new AttendanceResponse(
+                attendance.getId(),
+                attendance.getClient().getId(),
+                attendance.getClient().getUser().getFullName(),
+
+                attendance.getMembership() != null
+                        ? attendance.getMembership().getId()
+                        : null,
+
+                attendance.getMembership() != null
+                        ? attendance.getMembership().getPlan().getName()
+                        : null,
+
+                attendance.getCheckInAt(),
+                attendance.getCheckOutAt(),
+
+                attendance.getCheckedInBy() != null
+                        ? attendance.getCheckedInBy().getFullName()
+                        : null,
+
+                attendance.getCheckedOutBy() != null
+                        ? attendance.getCheckedOutBy().getFullName()
+                        : null,
+
+                attendance.getNotes()
+        );
     }
 }
