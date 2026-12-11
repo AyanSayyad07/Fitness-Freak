@@ -1446,3 +1446,264 @@ button {
     flex-wrap: wrap;
   }
 }
+
+
+/* ========================================
+   PAYMENT MANAGEMENT
+======================================== */
+
+.payments-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+}
+
+.payments-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.payments-toolbar h2 {
+  margin: 0 0 7px;
+  font-size: 20px;
+  color: #202939;
+}
+
+.payments-toolbar p {
+  margin: 0;
+  color: #8b95a5;
+  font-size: 13px;
+}
+
+.payments-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.payment-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 20px;
+  background: white;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(30, 41, 59, 0.03);
+}
+
+.payment-stat-card span {
+  color: #667085;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.payment-stat-card strong {
+  color: #202939;
+  font-size: 23px;
+}
+
+.payment-stat-card small {
+  color: #98a2b3;
+  font-size: 11px;
+}
+
+.payments-panel,
+.outstanding-panel {
+  padding: 22px;
+}
+
+.payments-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.payments-section-header h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  color: #202939;
+}
+
+.payments-section-header p {
+  margin: 0;
+  color: #8b95a5;
+  font-size: 12px;
+}
+
+.payment-status-filters {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.payment-status-filters button {
+  padding: 8px 13px;
+  border: 1px solid #e0e5ed;
+  border-radius: 8px;
+  background: white;
+  color: #667085;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.payment-status-filters button.active {
+  border-color: #7057e8;
+  background: #f1efff;
+  color: #7057e8;
+}
+
+.payments-table {
+  min-width: 1050px;
+}
+
+.payment-balance-due {
+  color: #bd3737 !important;
+  font-weight: 700;
+}
+
+.payment-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.record-small-button,
+.authorize-small-button {
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.record-small-button {
+  border: 1px solid #dcd5ff;
+  background: #f1efff;
+  color: #7057e8;
+}
+
+.authorize-small-button {
+  border: 1px solid #ccebd9;
+  background: #eaf8ef;
+  color: #16834c;
+}
+
+.payment-form {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.payment-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 17px;
+}
+
+.payment-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.payment-form-grid input,
+.payment-form-grid select,
+.payment-form-grid textarea {
+  width: 100%;
+  padding: 12px 13px;
+  border: 1px solid #e0e5ed;
+  border-radius: 8px;
+  outline: none;
+  color: #344054;
+  font-size: 13px;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.payment-form-grid input:focus,
+.payment-form-grid select:focus,
+.payment-form-grid textarea:focus {
+  border-color: #7057e8;
+  box-shadow: 0 0 0 3px rgba(112, 87, 232, 0.08);
+}
+
+.payment-membership-summary {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 15px;
+  background: #f8f7ff;
+  border: 1px solid #ebe7ff;
+  border-radius: 9px;
+}
+
+.payment-membership-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.payment-membership-summary span {
+  color: #8b95a5;
+  font-size: 11px;
+}
+
+.payment-membership-summary strong {
+  color: #344054;
+  font-size: 14px;
+}
+
+.payment-notes-field {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 1000px) {
+  .payments-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 750px) {
+  .payments-toolbar,
+  .payments-section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .payment-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .payment-membership-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .payment-notes-field {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .payments-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .payments-panel,
+  .outstanding-panel {
+    padding: 14px;
+  }
+}
+

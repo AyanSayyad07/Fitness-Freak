@@ -4,6 +4,7 @@ import { getDashboardSummary } from './services/api'
 import ClientsPage from './ClientsPage'
 import StaffPage from './StaffPage'
 import MembershipsPage from './MembershipsPage'
+import PaymentsPage from './PaymentsPage'
 import ActivationPage from './ActivationPage'
 import './App.css'
 
@@ -206,6 +207,8 @@ function App() {
           <StaffPage credentials={credentials} />
         ) : activePage === 'Memberships' ? (
           <MembershipsPage credentials={credentials} />
+        ) : activePage === 'Payments' ? (
+          <PaymentsPage credentials={credentials} />
         ) : activePage === 'Dashboard' ? (
           <>
             <section className="welcome-section">
