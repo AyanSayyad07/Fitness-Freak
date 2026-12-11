@@ -208,7 +208,9 @@ function App() {
             <section className="welcome-section">
               <div>
                 <h2>Welcome back!</h2>
-                <p>Here's what's happening at your fitness studio today.</p>
+                <p>
+                  Here's what's happening at your fitness studio today.
+                </p>
               </div>
               <div className="date-label">Studio Overview</div>
             </section>
@@ -242,7 +244,9 @@ function App() {
 
                 <div className="empty-state">
                   <strong>Yoga Sessions Today</strong>
-                  <p>{summary?.todayYogaSessions ?? 0} scheduled sessions</p>
+                  <p>
+                    {summary?.todayYogaSessions ?? 0} scheduled sessions
+                  </p>
                 </div>
               </div>
 
@@ -262,7 +266,9 @@ function App() {
                 </p>
 
                 <div className="attendance-footer">
-                  <span>Yoga sessions: {summary?.todayYogaSessions ?? 0}</span>
+                  <span>
+                    Yoga sessions: {summary?.todayYogaSessions ?? 0}
+                  </span>
                   <span>New leads: {summary?.newLeads ?? 0}</span>
                 </div>
               </div>
