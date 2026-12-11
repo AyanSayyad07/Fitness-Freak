@@ -302,8 +302,25 @@ function PaymentsPage({ credentials }) {
           </div>
         ) : filteredPayments.length === 0 ? (
           <div className="empty-state">
-            <strong>No payment records found</strong>
-            <p>Payments will appear here after they are recorded.</p>
+            {statusFilter === 'PENDING' ? (
+              <>
+                <strong>No pending payment records yet</strong>
+                <p>
+                  A membership can have an unpaid balance without a payment
+                  record being pending. Check the Membership Outstanding
+                  Balances section below to view unpaid amounts and record
+                  payments.
+                </p>
+              </>
+            ) : (
+              <>
+                <strong>No payment records found</strong>
+                <p>
+                  Payments matching this filter will appear here after they
+                  are recorded.
+                </p>
+              </>
+            )}
           </div>
         ) : (
           <div className="clients-table-wrapper">
