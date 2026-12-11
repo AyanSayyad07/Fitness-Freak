@@ -48,7 +48,9 @@ function AttendancePage({ credentials }) {
       setAttendance(attendanceData || [])
       setActiveVisits(activeData || [])
       setClients(
-        (clientData || []).filter((client) => client.status === 'ACTIVE')
+        (clientData || []).filter(
+          (client) => client.status === 'ACTIVE'
+        )
       )
     } catch (err) {
       setError(err.message || 'Unable to load attendance records.')
@@ -75,10 +77,12 @@ function AttendancePage({ credentials }) {
 
     try {
       await checkInClient(credentials, selectedClient, notes.trim())
+
       setSuccess('Client checked in successfully.')
       setSelectedClient('')
       setCheckInSearch('')
       setNotes('')
+
       await loadData()
     } catch (err) {
       setError(err.message || 'Unable to check in client.')
@@ -100,6 +104,7 @@ function AttendancePage({ credentials }) {
 
     try {
       await checkOutClient(credentials, client.clientId)
+
       setSuccess(`${client.clientName} checked out successfully.`)
       await loadData()
     } catch (err) {
@@ -110,21 +115,22 @@ function AttendancePage({ credentials }) {
   }
 
   const activeClientIds = new Set(
-    activeVisits.map((visit) => visit.clientId)
+    activeVisits.map((visit) => String(visit.clientId))
   )
 
   const eligibleClients = clients.filter(
-    (client) => !activeClientIds.has(client.id)
+    (client) => !activeClientIds.has(String(client.id))
   )
 
   const filteredEligibleClients = useMemo(() => {
     const searchText = checkInSearch.trim().toLowerCase()
 
-    if (!searchText) return eligibleClients
+    if (!searchText) return []
 
-    return eligibleClients.filter((client) =>
-      (client.fullName || '').toLowerCase().includes(searchText) ||
-      (client.email || '').toLowerCase().includes(searchText)
+    return eligibleClients.filter(
+      (client) =>
+        (client.fullName || '').toLowerCase().includes(searchText) ||
+        (client.email || '').toLowerCase().includes(searchText)
     )
   }, [eligibleClients, checkInSearch])
 
@@ -154,6 +160,7 @@ function AttendancePage({ credentials }) {
 
   return (
     <section className="clients-page attendance-page">
+
       <div className="clients-toolbar">
         <div>
           <h2>Attendance Management</h2>
@@ -169,6 +176,7 @@ function AttendancePage({ credentials }) {
       {success && <div className="clients-success">{success}</div>}
 
       <div className="stats-grid attendance-stats">
+
         <div className="stat-card">
           <div className="stat-icon purple">◷</div>
           <div className="stat-label">Total Visits</div>
@@ -189,19 +197,28 @@ function AttendancePage({ credentials }) {
           <div className="stat-value">{completedVisits}</div>
           <div className="stat-change">Checked-out visits</div>
         </div>
+
       </div>
 
+      {/* CLIENT CHECK-IN */}
+
       <div className="panel attendance-checkin-panel">
+
         <div className="panel-header">
           <div>
             <h3>Client Check-In</h3>
-            <p>Search and select a client with a valid active gym membership.</p>
+            <p>Search and select a client to check in.</p>
           </div>
         </div>
 
-        <form className="attendance-checkin-form" onSubmit={handleCheckIn}>
+        <form
+          className="attendance-checkin-form"
+          onSubmit={handleCheckIn}
+        >
+
           <label>
-            Search Client *
+            Search Client
+
             <input
               type="search"
               value={checkInSearch}
@@ -209,36 +226,53 @@ function AttendancePage({ credentials }) {
                 setCheckInSearch(event.target.value)
                 setSelectedClient('')
               }}
-              placeholder="Search by client name or email..."
+              placeholder="Enter client name or email..."
               autoComplete="off"
             />
           </label>
 
-          <label>
-            Select Client *
-            <select
-              value={selectedClient}
-              onChange={(event) => setSelectedClient(event.target.value)}
-              required
-            >
-              <option value="">Choose a client</option>
+          {checkInSearch.trim() && !selectedClient && (
+            <div>
+              {filteredEligibleClients.length > 0 ? (
+                filteredEligibleClients.map((client) => (
+                  <button
+                    key={client.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedClient(String(client.id))
+                      setCheckInSearch(client.fullName)
+                    }}
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      padding: '12px',
+                      marginTop: '5px',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <strong>{client.fullName}</strong>
+                    <br />
+                    {client.email}
+                  </button>
+                ))
+              ) : (
+                <p className="attendance-help">
+                  No matching available clients found.
+                </p>
+              )}
+            </div>
+          )}
 
-              {filteredEligibleClients.map((client) => (
-                <option key={client.id} value={client.id}>
-                  {client.fullName} — {client.email}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {checkInSearch.trim() && filteredEligibleClients.length === 0 && (
+          {selectedClient && (
             <p className="attendance-help">
-              No matching available clients found. Try another name or email.
+              Selected: {checkInSearch}
             </p>
           )}
 
           <label>
             Notes
+
             <input
               type="text"
               value={notes}
@@ -255,17 +289,21 @@ function AttendancePage({ credentials }) {
           >
             {saving ? 'Processing...' : 'Check In'}
           </button>
+
         </form>
 
         {eligibleClients.length === 0 && !loading && (
           <p className="attendance-help">
-            No available active clients to select. Clients already inside
-            are excluded. A valid active gym membership is required.
+            No available active clients. Clients already inside are excluded.
           </p>
         )}
+
       </div>
 
+      {/* CURRENTLY INSIDE */}
+
       <div className="panel attendance-active-panel">
+
         <div className="panel-header">
           <div>
             <h3>Currently Inside</h3>
@@ -278,13 +316,16 @@ function AttendancePage({ credentials }) {
         </div>
 
         {loading ? (
-          <div className="clients-message">Loading active visits...</div>
+          <div className="clients-message">
+            Loading active visits...
+          </div>
         ) : activeVisits.length === 0 ? (
           <div className="clients-message">
             No clients are currently checked in.
           </div>
         ) : (
           <div className="clients-table-wrapper">
+
             <table className="clients-table">
               <thead>
                 <tr>
@@ -303,6 +344,7 @@ function AttendancePage({ credentials }) {
                     <td>{visit.membershipPlanName || '—'}</td>
                     <td>{formatDateTime(visit.checkInAt)}</td>
                     <td>{visit.checkedInByName || '—'}</td>
+
                     <td>
                       <button
                         className="delete-client-button"
@@ -316,11 +358,16 @@ function AttendancePage({ credentials }) {
                 ))}
               </tbody>
             </table>
+
           </div>
         )}
+
       </div>
 
+      {/* ATTENDANCE HISTORY */}
+
       <div className="panel clients-table-panel attendance-history-panel">
+
         <div className="panel-header">
           <div>
             <h3>Attendance History</h3>
@@ -340,6 +387,7 @@ function AttendancePage({ credentials }) {
         </div>
 
         <div className="client-status-filters">
+
           <button
             className={statusFilter === 'ALL' ? 'active' : ''}
             onClick={() => setStatusFilter('ALL')}
@@ -360,17 +408,22 @@ function AttendancePage({ credentials }) {
           >
             Completed ({completedVisits})
           </button>
+
         </div>
 
         {loading ? (
-          <div className="clients-message">Loading attendance history...</div>
+          <div className="clients-message">
+            Loading attendance history...
+          </div>
         ) : filteredAttendance.length === 0 ? (
           <div className="clients-message">
             No matching attendance records found.
           </div>
         ) : (
           <div className="clients-table-wrapper">
+
             <table className="clients-table">
+
               <thead>
                 <tr>
                   <th>Client</th>
@@ -407,10 +460,14 @@ function AttendancePage({ credentials }) {
                   </tr>
                 ))}
               </tbody>
+
             </table>
+
           </div>
         )}
+
       </div>
+
     </section>
   )
 }
