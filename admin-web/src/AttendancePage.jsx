@@ -25,6 +25,7 @@ function AttendancePage({ credentials }) {
   const [activeVisits, setActiveVisits] = useState([])
   const [clients, setClients] = useState([])
   const [search, setSearch] = useState('')
+  const [checkInSearch, setCheckInSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [selectedClient, setSelectedClient] = useState('')
   const [notes, setNotes] = useState('')
@@ -76,6 +77,7 @@ function AttendancePage({ credentials }) {
       await checkInClient(credentials, selectedClient, notes.trim())
       setSuccess('Client checked in successfully.')
       setSelectedClient('')
+      setCheckInSearch('')
       setNotes('')
       await loadData()
     } catch (err) {
@@ -114,6 +116,17 @@ function AttendancePage({ credentials }) {
   const eligibleClients = clients.filter(
     (client) => !activeClientIds.has(client.id)
   )
+
+  const filteredEligibleClients = useMemo(() => {
+    const searchText = checkInSearch.trim().toLowerCase()
+
+    if (!searchText) return eligibleClients
+
+    return eligibleClients.filter((client) =>
+      (client.fullName || '').toLowerCase().includes(searchText) ||
+      (client.email || '').toLowerCase().includes(searchText)
+    )
+  }, [eligibleClients, checkInSearch])
 
   const filteredAttendance = useMemo(() => {
     const searchText = search.toLowerCase()
@@ -182,11 +195,25 @@ function AttendancePage({ credentials }) {
         <div className="panel-header">
           <div>
             <h3>Client Check-In</h3>
-            <p>Select a client with a valid active gym membership.</p>
+            <p>Search and select a client with a valid active gym membership.</p>
           </div>
         </div>
 
         <form className="attendance-checkin-form" onSubmit={handleCheckIn}>
+          <label>
+            Search Client *
+            <input
+              type="search"
+              value={checkInSearch}
+              onChange={(event) => {
+                setCheckInSearch(event.target.value)
+                setSelectedClient('')
+              }}
+              placeholder="Search by client name or email..."
+              autoComplete="off"
+            />
+          </label>
+
           <label>
             Select Client *
             <select
@@ -196,13 +223,19 @@ function AttendancePage({ credentials }) {
             >
               <option value="">Choose a client</option>
 
-              {eligibleClients.map((client) => (
+              {filteredEligibleClients.map((client) => (
                 <option key={client.id} value={client.id}>
                   {client.fullName} — {client.email}
                 </option>
               ))}
             </select>
           </label>
+
+          {checkInSearch.trim() && filteredEligibleClients.length === 0 && (
+            <p className="attendance-help">
+              No matching available clients found. Try another name or email.
+            </p>
+          )}
 
           <label>
             Notes
