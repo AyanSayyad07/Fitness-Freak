@@ -120,6 +120,90 @@ export function createStaff(credentials, staffData) {
   })
 }
 
+// Membership Plans
+
+export function getMembershipPlans(credentials) {
+  return apiRequest('/api/memberships/plans', credentials)
+}
+
+export function getActiveMembershipPlans(credentials) {
+  return apiRequest('/api/memberships/plans/active', credentials)
+}
+
+export function createMembershipPlan(credentials, planData) {
+  return apiRequest('/api/memberships/plans', credentials, {
+    method: 'POST',
+    body: JSON.stringify(planData),
+  })
+}
+
+export function updateMembershipPlan(credentials, planId, planData) {
+  return apiRequest(`/api/memberships/plans/${planId}`, credentials, {
+    method: 'PUT',
+    body: JSON.stringify(planData),
+  })
+}
+
+// Client Memberships
+
+export function assignMembership(credentials, membershipData) {
+  return apiRequest('/api/memberships', credentials, {
+    method: 'POST',
+    body: JSON.stringify(membershipData),
+  })
+}
+
+export function getClientMemberships(credentials, clientId) {
+  return apiRequest(`/api/memberships/client/${clientId}`, credentials)
+}
+
+export function getMembershipById(credentials, membershipId) {
+  return apiRequest(`/api/memberships/${membershipId}`, credentials)
+}
+
+export function getMembershipsByStatus(credentials, status) {
+  return apiRequest(`/api/memberships/status/${status}`, credentials)
+}
+
+// Payments
+
+export function getPayments(credentials) {
+  return apiRequest('/api/payments', credentials)
+}
+
+export function getPaymentById(credentials, paymentId) {
+  return apiRequest(`/api/payments/${paymentId}`, credentials)
+}
+
+export function getPaymentsByMembership(credentials, membershipId) {
+  return apiRequest(`/api/payments/membership/${membershipId}`, credentials)
+}
+
+export function getPaymentsByStatus(credentials, status) {
+  return apiRequest(`/api/payments/status/${status}`, credentials)
+}
+
+export function getPaymentsByMethod(credentials, method) {
+  return apiRequest(`/api/payments/method/${method}`, credentials)
+}
+
+export function recordPayment(credentials, paymentData) {
+  return apiRequest('/api/payments', credentials, {
+    method: 'POST',
+    body: JSON.stringify(paymentData),
+  })
+}
+
+export function authorizePartialPayment(credentials, membershipId) {
+  return apiRequest(
+    `/api/payments/membership/${membershipId}/authorize-partial-payment`,
+    credentials,
+    {
+      method: 'POST',
+    }
+  )
+}
+
 // Account Activation
 
 export function activateAccount(token, newPassword) {
