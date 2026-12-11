@@ -1300,3 +1300,149 @@ button {
   gap: 8px;
 }
 
+
+/* ========================================
+   MEMBERSHIP MANAGEMENT
+======================================== */
+
+.memberships-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+}
+
+.membership-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid #e7eaf0;
+  margin-bottom: 8px;
+}
+
+.membership-tabs button {
+  padding: 13px 5px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #667085;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.membership-tabs button.active {
+  border-bottom-color: #7057e8;
+  color: #7057e8;
+}
+
+.membership-plans-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.membership-plans-toolbar h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.membership-plans-toolbar p {
+  margin: 0;
+  color: #8b95a5;
+  font-size: 13px;
+}
+
+.membership-table {
+  min-width: 1000px;
+}
+
+.membership-balance-due {
+  color: #bd3737 !important;
+  font-weight: 700;
+}
+
+.membership-balance-paid {
+  color: #16834c !important;
+  font-weight: 700;
+}
+
+.membership-form {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.membership-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.membership-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.membership-form-grid input:not([type="checkbox"]),
+.membership-form-grid select,
+.membership-form-grid textarea {
+  width: 100%;
+  padding: 12px 13px;
+  border: 1px solid #e0e5ed;
+  border-radius: 8px;
+  outline: none;
+  color: #344054;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.membership-form-grid input:focus,
+.membership-form-grid select:focus,
+.membership-form-grid textarea:focus {
+  border-color: #7057e8;
+  box-shadow: 0 0 0 3px rgba(112, 87, 232, 0.08);
+}
+
+.membership-description-field {
+  grid-column: 1 / -1;
+}
+
+.membership-active-field {
+  grid-column: 1 / -1;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 10px !important;
+}
+
+.membership-active-field input {
+  width: 16px;
+  height: 16px;
+  accent-color: #7057e8;
+}
+
+@media (max-width: 750px) {
+  .membership-plans-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .membership-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .membership-description-field,
+  .membership-active-field {
+    grid-column: auto;
+  }
+
+  .membership-tabs {
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+}

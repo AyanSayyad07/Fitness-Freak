@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { getDashboardSummary } from './services/api'
 import ClientsPage from './ClientsPage'
 import StaffPage from './StaffPage'
+import MembershipsPage from './MembershipsPage'
 import ActivationPage from './ActivationPage'
 import './App.css'
 
@@ -203,6 +204,8 @@ function App() {
           <ClientsPage credentials={credentials} />
         ) : activePage === 'Staff' ? (
           <StaffPage credentials={credentials} />
+        ) : activePage === 'Memberships' ? (
+          <MembershipsPage credentials={credentials} />
         ) : activePage === 'Dashboard' ? (
           <>
             <section className="welcome-section">
