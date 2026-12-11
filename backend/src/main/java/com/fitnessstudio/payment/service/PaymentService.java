@@ -45,6 +45,13 @@ public class PaymentService {
             RecordPaymentRequest request,
             String authenticatedEmail) {
 
+        if (request.paymentMethod() == PaymentMethod.ONLINE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Online payments are not available until a payment gateway is configured"
+            );
+        }
+
         ClientMembership membership = membershipRepository
                 .findByIdForUpdate(request.membershipId())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -103,7 +110,9 @@ public class PaymentService {
 
         membership.setPaidAmount(updatedPaidAmount);
 
-        if (updatedPaidAmount.compareTo(membership.getTotalAmount()) == 0) {
+        if (updatedPaidAmount.compareTo(membership.getTotalAmount()) == 0
+                && membership.getStatus() == MembershipStatus.PENDING) {
+
             membership.setStatus(MembershipStatus.ACTIVE);
             membership.setActivatedBy(receivedBy);
         }

@@ -5,7 +5,9 @@ import com.fitnessstudio.membership.ClientMembership;
 import com.fitnessstudio.membership.MembershipPlan;
 import com.fitnessstudio.membership.MembershipStatus;
 import com.fitnessstudio.membership.dto.AssignMembershipRequest;
+import com.fitnessstudio.membership.dto.MembershipResponse;
 import com.fitnessstudio.membership.service.MembershipService;
+
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
@@ -46,30 +48,79 @@ public class MembershipController {
     public MembershipPlan updatePlan(
             @PathVariable UUID planId,
             @RequestBody MembershipPlan updatedPlan) {
+
         return membershipService.updatePlan(planId, updatedPlan);
     }
 
     @PostMapping
-    public ClientMembership assignMembership(
+    public MembershipResponse assignMembership(
             @Valid @RequestBody AssignMembershipRequest request) {
-        return membershipService.assignMembership(request);
+
+        return toResponse(membershipService.assignMembership(request));
     }
 
     @GetMapping("/client/{clientId}")
-    public List<ClientMembership> getClientMemberships(
+    public List<MembershipResponse> getClientMemberships(
             @PathVariable UUID clientId) {
-        return membershipService.getClientMemberships(clientId);
+
+        return membershipService.getClientMemberships(clientId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @GetMapping("/{membershipId}")
-    public ClientMembership getMembershipById(
+    public MembershipResponse getMembershipById(
             @PathVariable UUID membershipId) {
-        return membershipService.getMembershipById(membershipId);
+
+        return toResponse(
+                membershipService.getMembershipById(membershipId)
+        );
     }
 
     @GetMapping("/status/{status}")
-    public List<ClientMembership> getMembershipsByStatus(
+    public List<MembershipResponse> getMembershipsByStatus(
             @PathVariable MembershipStatus status) {
-        return membershipService.getMembershipsByStatus(status);
+
+        return membershipService.getMembershipsByStatus(status)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    private MembershipResponse toResponse(ClientMembership membership) {
+
+        return new MembershipResponse(
+                membership.getId(),
+
+                membership.getClient().getId(),
+                membership.getClient().getUser().getFullName(),
+
+                membership.getPlan().getId(),
+                membership.getPlan().getName(),
+                membership.getPlan().getCategory(),
+
+                membership.getStartDate(),
+                membership.getEndDate(),
+
+                membership.getTotalAmount(),
+                membership.getPaidAmount(),
+                membership.getTotalAmount().subtract(
+                        membership.getPaidAmount()
+                ),
+
+                membership.getStatus(),
+
+                membership.getActivatedBy() != null
+                        ? membership.getActivatedBy().getFullName()
+                        : null,
+
+                membership.getPartialPaymentAuthorizedBy() != null
+                        ? membership.getPartialPaymentAuthorizedBy().getFullName()
+                        : null,
+
+                membership.getCreatedAt(),
+                membership.getUpdatedAt()
+        );
     }
 }
