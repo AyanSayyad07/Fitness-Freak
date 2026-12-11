@@ -92,6 +92,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/payments/**")
                         .hasAnyRole("OWNER", "STAFF")
 
+                        // Attendance management: OWNER and STAFF
+                        .requestMatchers("/api/attendance/**")
+                        .hasAnyRole("OWNER", "STAFF")
+
                         // Deny all other endpoints
                         .anyRequest().denyAll())
 
