@@ -204,6 +204,37 @@ export function authorizePartialPayment(credentials, membershipId) {
   )
 }
 
+// Attendance
+
+export function getAttendance(credentials) {
+  return apiRequest('/api/attendance', credentials)
+}
+
+export function getActiveAttendance(credentials) {
+  return apiRequest('/api/attendance/active', credentials)
+}
+
+export function getClientAttendance(credentials, clientId) {
+  return apiRequest(`/api/attendance/client/${clientId}`, credentials)
+}
+
+export function getAttendanceById(credentials, attendanceId) {
+  return apiRequest(`/api/attendance/${attendanceId}`, credentials)
+}
+
+export function checkInClient(credentials, clientId, notes = '') {
+  return apiRequest(`/api/attendance/check-in/${clientId}`, credentials, {
+    method: 'POST',
+    body: JSON.stringify({ notes }),
+  })
+}
+
+export function checkOutClient(credentials, clientId) {
+  return apiRequest(`/api/attendance/check-out/${clientId}`, credentials, {
+    method: 'POST',
+  })
+}
+
 // Account Activation
 
 export function activateAccount(token, newPassword) {
