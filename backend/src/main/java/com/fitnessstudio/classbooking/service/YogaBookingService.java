@@ -94,7 +94,7 @@ public class YogaBookingService {
                         "Yoga session not found"
                 ));
 
-        Client client = clientRepository.findById(request.clientId())
+        Client client = clientRepository.findByIdForUpdate(request.clientId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Client not found"
