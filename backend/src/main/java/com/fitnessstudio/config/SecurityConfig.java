@@ -34,9 +34,7 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
 
                         // Public account activation
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/auth/activate")
+                        .requestMatchers(HttpMethod.POST, "/api/auth/activate")
                         .permitAll()
 
                         // Staff management: OWNER only
@@ -48,15 +46,11 @@ public class SecurityConfig {
                         .hasAnyRole("OWNER", "STAFF")
 
                         // Client deletion: OWNER only
-                        .requestMatchers(
-                                HttpMethod.DELETE,
-                                "/api/clients/**")
+                        .requestMatchers(HttpMethod.DELETE, "/api/clients/**")
                         .hasRole("OWNER")
 
                         // Client management: OWNER and STAFF
-                        .requestMatchers(
-                                "/api/clients",
-                                "/api/clients/**")
+                        .requestMatchers("/api/clients", "/api/clients/**")
                         .hasAnyRole("OWNER", "STAFF")
 
                         // Membership plan viewing: all roles
@@ -67,15 +61,11 @@ public class SecurityConfig {
                         .hasAnyRole("OWNER", "STAFF", "CLIENT")
 
                         // Membership plan creation: OWNER only
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/memberships/plans")
+                        .requestMatchers(HttpMethod.POST, "/api/memberships/plans")
                         .hasRole("OWNER")
 
                         // Membership plan updates: OWNER only
-                        .requestMatchers(
-                                HttpMethod.PUT,
-                                "/api/memberships/plans/**")
+                        .requestMatchers(HttpMethod.PUT, "/api/memberships/plans/**")
                         .hasRole("OWNER")
 
                         // Membership assignment and records: OWNER and STAFF
@@ -97,15 +87,15 @@ public class SecurityConfig {
                         .hasAnyRole("OWNER", "STAFF")
 
                         // Yoga batch management: OWNER and STAFF
-                        .requestMatchers(
-                                "/api/yoga/batches",
-                                "/api/yoga/batches/**")
+                        .requestMatchers("/api/yoga/batches", "/api/yoga/batches/**")
                         .hasAnyRole("OWNER", "STAFF")
 
                         // Yoga session management: OWNER and STAFF
-                        .requestMatchers(
-                                "/api/yoga/sessions",
-                                "/api/yoga/sessions/**")
+                        .requestMatchers("/api/yoga/sessions", "/api/yoga/sessions/**")
+                        .hasAnyRole("OWNER", "STAFF")
+
+                        // Yoga booking management: OWNER and STAFF
+                        .requestMatchers("/api/yoga/bookings", "/api/yoga/bookings/**")
                         .hasAnyRole("OWNER", "STAFF")
 
                         // Deny all other endpoints
