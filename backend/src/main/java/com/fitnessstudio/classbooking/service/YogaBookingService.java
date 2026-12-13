@@ -15,16 +15,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
 @Service
 @Transactional
 public class YogaBookingService {
-
-    private static final ZoneId STUDIO_ZONE =
-            ZoneId.of("Asia/Kolkata");
 
     private final YogaBookingRepository bookingRepository;
     private final YogaSessionRepository sessionRepository;
@@ -53,6 +49,7 @@ public class YogaBookingService {
 
     @Transactional(readOnly = true)
     public List<YogaBookingResponse> getBookingsBySession(UUID sessionId) {
+
         if (!sessionRepository.existsById(sessionId)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
@@ -68,6 +65,7 @@ public class YogaBookingService {
 
     @Transactional(readOnly = true)
     public List<YogaBookingResponse> getClientBookings(UUID clientId) {
+
         if (!clientRepository.existsById(clientId)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
@@ -124,7 +122,6 @@ public class YogaBookingService {
         }
 
         LocalDate sessionDate = session.getSessionDate();
-        LocalDate today = LocalDate.now(STUDIO_ZONE);
 
         boolean hasValidMembership = membershipRepository
                 .findByClientIdAndStatus(
@@ -145,13 +142,7 @@ public class YogaBookingService {
                             !membership.getStartDate().isAfter(sessionDate)
                             && !membership.getEndDate().isBefore(sessionDate);
 
-                    boolean activeToday =
-                            !membership.getStartDate().isAfter(today)
-                            && !membership.getEndDate().isBefore(today);
-
-                    return eligibleCategory
-                            && coversSessionDate
-                            && activeToday;
+                    return eligibleCategory && coversSessionDate;
                 });
 
         if (!hasValidMembership) {
@@ -161,23 +152,25 @@ public class YogaBookingService {
             );
         }
 
-        boolean alreadyBooked = bookingRepository
+        // Check whether this client already has a record for this session.
+        YogaBooking existingBooking = bookingRepository
                 .findBySessionIdAndClientId(
                         session.getId(),
                         client.getId()
                 )
-                .filter(booking ->
-                        booking.getStatus() != YogaBookingStatus.CANCELLED
-                )
-                .isPresent();
+                .orElse(null);
 
-        if (alreadyBooked) {
+        // Reject an existing confirmed or attended booking.
+        if (existingBooking != null
+                && existingBooking.getStatus() != YogaBookingStatus.CANCELLED) {
+
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Client already has a booking for this session"
             );
         }
 
+        // A client can have only one upcoming confirmed booking.
         long upcomingBookings = bookingRepository.countUpcomingBookings(
                 client.getId(),
                 YogaBookingStatus.CONFIRMED,
@@ -191,6 +184,7 @@ public class YogaBookingService {
             );
         }
 
+        // Check available seats.
         long confirmedBookings = bookingRepository.countBySessionIdAndStatus(
                 session.getId(),
                 YogaBookingStatus.CONFIRMED
@@ -203,10 +197,22 @@ public class YogaBookingService {
             );
         }
 
-        YogaBooking booking = new YogaBooking();
-        booking.setSession(session);
-        booking.setClient(client);
-        booking.setStatus(YogaBookingStatus.CONFIRMED);
+        YogaBooking booking;
+
+        // Reuse an existing cancelled booking instead of inserting a duplicate.
+        if (existingBooking != null) {
+
+            booking = existingBooking;
+            booking.setStatus(YogaBookingStatus.CONFIRMED);
+            booking.setCancelledAt(null);
+
+        } else {
+
+            booking = new YogaBooking();
+            booking.setSession(session);
+            booking.setClient(client);
+            booking.setStatus(YogaBookingStatus.CONFIRMED);
+        }
 
         return toResponse(bookingRepository.save(booking));
     }
@@ -236,6 +242,7 @@ public class YogaBookingService {
     }
 
     private YogaBooking findBooking(UUID bookingId) {
+
         return bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
