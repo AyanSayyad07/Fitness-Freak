@@ -6,6 +6,7 @@ import StaffPage from './StaffPage'
 import MembershipsPage from './MembershipsPage'
 import PaymentsPage from './PaymentsPage'
 import AttendancePage from './AttendancePage'
+import YogaPage from './YogaPage'
 import ActivationPage from './ActivationPage'
 import './App.css'
 
@@ -212,6 +213,8 @@ function App() {
           <PaymentsPage credentials={credentials} />
         ) : activePage === 'Attendance' ? (
           <AttendancePage credentials={credentials} />
+        ) : activePage === 'Yoga Classes' ? (
+          <YogaPage credentials={credentials} />
         ) : activePage === 'Dashboard' ? (
           <>
             <section className="welcome-section">
