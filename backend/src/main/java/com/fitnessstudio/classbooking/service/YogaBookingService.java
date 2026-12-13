@@ -88,7 +88,7 @@ public class YogaBookingService {
 
         Instant now = Instant.now();
 
-        YogaSession session = sessionRepository.findById(request.sessionId())
+        YogaSession session = sessionRepository.findByIdForUpdate(request.sessionId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Yoga session not found"
@@ -152,7 +152,6 @@ public class YogaBookingService {
             );
         }
 
-        // Check whether this client already has a record for this session.
         YogaBooking existingBooking = bookingRepository
                 .findBySessionIdAndClientId(
                         session.getId(),
@@ -160,7 +159,6 @@ public class YogaBookingService {
                 )
                 .orElse(null);
 
-        // Reject an existing confirmed or attended booking.
         if (existingBooking != null
                 && existingBooking.getStatus() != YogaBookingStatus.CANCELLED) {
 
@@ -170,7 +168,6 @@ public class YogaBookingService {
             );
         }
 
-        // A client can have only one upcoming confirmed booking.
         long upcomingBookings = bookingRepository.countUpcomingBookings(
                 client.getId(),
                 YogaBookingStatus.CONFIRMED,
@@ -184,7 +181,6 @@ public class YogaBookingService {
             );
         }
 
-        // Check available seats.
         long confirmedBookings = bookingRepository.countBySessionIdAndStatus(
                 session.getId(),
                 YogaBookingStatus.CONFIRMED
@@ -199,7 +195,6 @@ public class YogaBookingService {
 
         YogaBooking booking;
 
-        // Reuse an existing cancelled booking instead of inserting a duplicate.
         if (existingBooking != null) {
 
             booking = existingBooking;
