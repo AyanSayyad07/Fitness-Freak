@@ -102,6 +102,12 @@ public class SecurityConfig {
                                 "/api/yoga/batches/**")
                         .hasAnyRole("OWNER", "STAFF")
 
+                        // Yoga session management: OWNER and STAFF
+                        .requestMatchers(
+                                "/api/yoga/sessions",
+                                "/api/yoga/sessions/**")
+                        .hasAnyRole("OWNER", "STAFF")
+
                         // Deny all other endpoints
                         .anyRequest().denyAll())
 
