@@ -96,6 +96,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/attendance/**")
                         .hasAnyRole("OWNER", "STAFF")
 
+                        // Yoga batch management: OWNER and STAFF
+                        .requestMatchers(
+                                "/api/yoga/batches",
+                                "/api/yoga/batches/**")
+                        .hasAnyRole("OWNER", "STAFF")
+
                         // Deny all other endpoints
                         .anyRequest().denyAll())
 
