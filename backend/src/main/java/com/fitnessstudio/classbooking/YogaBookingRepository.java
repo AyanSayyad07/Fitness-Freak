@@ -10,8 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface YogaBookingRepository
-        extends JpaRepository<YogaBooking, UUID> {
+public interface YogaBookingRepository extends JpaRepository<YogaBooking, UUID> {
 
     List<YogaBooking> findByClientId(UUID clientId);
 
@@ -38,6 +37,7 @@ public interface YogaBookingRepository
         WHERE b.client.id = :clientId
         AND b.status = :status
         AND b.session.startAt > :now
+        AND b.session.status = com.fitnessstudio.classbooking.YogaSessionStatus.SCHEDULED
     """)
     long countUpcomingBookings(
             @Param("clientId") UUID clientId,
