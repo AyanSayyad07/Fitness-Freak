@@ -2198,3 +2198,194 @@ button {
     width: 100%;
   }
 }
+
+
+/* =================================
+   YOGA MANAGEMENT
+================================= */
+
+.yoga-page {
+  width: 100%;
+}
+
+.yoga-stats {
+  margin-bottom: 22px;
+}
+
+.yoga-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 6px;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid #edf0f5;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.yoga-tabs button {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #667085;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.yoga-tabs button.active {
+  background: #f1efff;
+  color: #654bd7;
+}
+
+.yoga-panel {
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.yoga-search {
+  margin: 18px 0;
+}
+
+.yoga-table {
+  min-width: 950px;
+}
+
+.yoga-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.yoga-form {
+  max-width: 760px;
+  margin: 20px 0;
+  padding: 22px;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  background: #fafaff;
+}
+
+.yoga-form h3 {
+  margin: 0 0 18px;
+  color: #20283a;
+  font-size: 17px;
+}
+
+.yoga-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.yoga-form-grid label,
+.yoga-session-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #344054;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.yoga-form-grid input,
+.yoga-session-form input,
+.yoga-session-form select {
+  width: 100%;
+  min-height: 43px;
+  padding: 11px 13px;
+  border: 1px solid #e0e5ed;
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: #344054;
+  font: inherit;
+}
+
+.yoga-form-grid input:focus,
+.yoga-session-form input:focus,
+.yoga-session-form select:focus {
+  border-color: #7057e8;
+  box-shadow: 0 0 0 3px rgba(112, 87, 232, 0.08);
+}
+
+.yoga-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.yoga-form-actions button {
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid #e0e5ed;
+  border-radius: 8px;
+  background: #fff;
+  color: #475467;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.yoga-form-actions button[type="submit"] {
+  border-color: #7057e8;
+  background: #7057e8;
+  color: #fff;
+}
+
+.yoga-form-actions button[type="submit"]:hover {
+  background: #5d45d0;
+}
+
+.yoga-form-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.yoga-session-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.yoga-session-form button {
+  min-height: 43px;
+  white-space: nowrap;
+}
+
+.yoga-page .clients-error,
+.yoga-page .clients-success {
+  margin-bottom: 15px;
+}
+
+@media (max-width: 750px) {
+  .yoga-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .yoga-session-form {
+    grid-template-columns: 1fr;
+  }
+
+  .yoga-session-form button {
+    width: 100%;
+  }
+
+  .yoga-tabs {
+    width: 100%;
+  }
+
+  .yoga-tabs button {
+    flex: 1;
+    padding: 10px;
+  }
+
+  .yoga-form {
+    padding: 16px;
+  }
+}
