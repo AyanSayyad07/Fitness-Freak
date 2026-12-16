@@ -45,6 +45,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/dashboard/**")
                         .hasAnyRole("OWNER", "STAFF")
 
+                        // Reports: OWNER and STAFF
+                        .requestMatchers("/api/reports", "/api/reports/**")
+                        .hasAnyRole("OWNER", "STAFF")
+
                         // Client deletion: OWNER only
                         .requestMatchers(HttpMethod.DELETE, "/api/clients/**")
                         .hasRole("OWNER")
