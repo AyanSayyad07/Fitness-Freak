@@ -63,6 +63,15 @@ export function getDashboardSummary(credentials) {
   return apiRequest('/api/dashboard/summary', credentials)
 }
 
+// Reports
+
+export function getReports(credentials, from, to) {
+  return apiRequest(
+    `/api/reports?from=${from}&to=${to}`,
+    credentials
+  )
+}
+
 // Account Activation
 
 export function activateAccount(token, password) {
