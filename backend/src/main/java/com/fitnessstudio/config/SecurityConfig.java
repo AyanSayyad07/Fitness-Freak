@@ -98,6 +98,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/yoga/bookings", "/api/yoga/bookings/**")
                         .hasAnyRole("OWNER", "STAFF")
 
+                        // Personal Training management: OWNER and STAFF
+                        .requestMatchers(
+                                "/api/personal-training",
+                                "/api/personal-training/**")
+                        .hasAnyRole("OWNER", "STAFF")
+
                         // Deny all other endpoints
                         .anyRequest().denyAll())
 
