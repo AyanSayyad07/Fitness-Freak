@@ -20,6 +20,12 @@ public interface PersonalTrainingBookingRepository
             PersonalTrainingStatus status
     );
 
+    List<PersonalTrainingBooking> findByTrainerIdAndStartAtBetween(
+            UUID trainerId,
+            Instant start,
+            Instant end
+    );
+
     @Query("""
         SELECT COUNT(b) > 0
         FROM PersonalTrainingBooking b
