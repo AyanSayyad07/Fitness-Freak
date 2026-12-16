@@ -9,6 +9,7 @@ import AttendancePage from './AttendancePage'
 import YogaPage from './YogaPage'
 import ActivationPage from './ActivationPage'
 import './App.css'
+import PersonalTrainingPage from './PersonalTrainingPage'
 
 const navigation = [
   { name: 'Dashboard', icon: '▦' },

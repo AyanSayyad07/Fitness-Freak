@@ -269,3 +269,34 @@ export function cancelYogaBooking(credentials, bookingId) {
     method: 'PATCH',
   })
 }
+
+// Personal Training
+
+export function getPersonalTrainingBookings(credentials) {
+  return apiRequest('/api/personal-training', credentials)
+}
+
+export function createPersonalTrainingBooking(credentials, bookingData) {
+  return apiRequest('/api/personal-training', credentials, {
+    method: 'POST',
+    body: JSON.stringify(bookingData),
+  })
+}
+
+export function cancelPersonalTrainingBooking(credentials, bookingId) {
+  return apiRequest(`/api/personal-training/${bookingId}/cancel`, credentials, {
+    method: 'PATCH',
+  })
+}
+
+export function completePersonalTrainingBooking(credentials, bookingId) {
+  return apiRequest(`/api/personal-training/${bookingId}/complete`, credentials, {
+    method: 'PATCH',
+  })
+}
+
+export function markPersonalTrainingNoShow(credentials, bookingId) {
+  return apiRequest(`/api/personal-training/${bookingId}/no-show`, credentials, {
+    method: 'PATCH',
+  })
+}
