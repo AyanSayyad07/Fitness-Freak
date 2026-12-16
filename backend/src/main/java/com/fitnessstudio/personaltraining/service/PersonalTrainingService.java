@@ -4,6 +4,7 @@ package com.fitnessstudio.personaltraining.service;
 import com.fitnessstudio.client.Client;
 import com.fitnessstudio.client.ClientRepository;
 import com.fitnessstudio.client.ClientStatus;
+import com.fitnessstudio.common.BusinessException;
 import com.fitnessstudio.membership.ClientMembershipRepository;
 import com.fitnessstudio.membership.MembershipCategory;
 import com.fitnessstudio.membership.MembershipStatus;
@@ -57,34 +58,39 @@ public class PersonalTrainingService {
                 request.getTrainerId() == null ||
                 request.getStartAt() == null ||
                 request.getEndAt() == null) {
-            throw new RuntimeException("All booking details are required");
+            throw new BusinessException(
+                    "All booking details are required");
         }
 
         Instant startAt = request.getStartAt();
         Instant endAt = request.getEndAt();
 
         if (!startAt.isAfter(Instant.now())) {
-            throw new RuntimeException("Booking must be in the future");
+            throw new BusinessException(
+                    "Booking must be in the future");
         }
 
         if (!endAt.isAfter(startAt)) {
-            throw new RuntimeException("End time must be after start time");
+            throw new BusinessException(
+                    "End time must be after start time");
         }
 
         Client client = clientRepository
                 .findByIdForUpdate(request.getClientId())
-                .orElseThrow(() -> new RuntimeException("Client not found"));
+                .orElseThrow(() ->
+                        new BusinessException("Client not found"));
 
         if (client.getStatus() != ClientStatus.ACTIVE) {
-            throw new RuntimeException("Client is not active");
+            throw new BusinessException("Client is not active");
         }
 
         User trainer = userRepository.findById(request.getTrainerId())
-                .orElseThrow(() -> new RuntimeException("Trainer not found"));
+                .orElseThrow(() ->
+                        new BusinessException("Trainer not found"));
 
         if (trainer.getRole() != Role.STAFF ||
                 trainer.getStatus() != UserStatus.ACTIVE) {
-            throw new RuntimeException(
+            throw new BusinessException(
                     "Trainer must be an active staff member");
         }
 
@@ -105,19 +111,19 @@ public class PersonalTrainingService {
                 );
 
         if (!hasValidMembership) {
-            throw new RuntimeException(
+            throw new BusinessException(
                     "Client must have an active Personal Training membership covering the booking date");
         }
 
         if (bookingRepository.existsClientOverlap(
                 client.getId(), startAt, endAt)) {
-            throw new RuntimeException(
+            throw new BusinessException(
                     "Client already has another booking during this time");
         }
 
         if (bookingRepository.existsTrainerOverlap(
                 trainer.getId(), startAt, endAt)) {
-            throw new RuntimeException(
+            throw new BusinessException(
                     "Trainer already has another booking during this time");
         }
 
@@ -141,7 +147,8 @@ public class PersonalTrainingService {
     @Transactional(readOnly = true)
     public PersonalTrainingBooking getBookingById(UUID bookingId) {
         return bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
+                .orElseThrow(() ->
+                        new BusinessException("Booking not found"));
     }
 
     @Transactional(readOnly = true)
@@ -167,7 +174,8 @@ public class PersonalTrainingService {
             Instant end) {
 
         if (start == null || end == null || !end.isAfter(start)) {
-            throw new RuntimeException("Invalid schedule date range");
+            throw new BusinessException(
+                    "Invalid schedule date range");
         }
 
         return bookingRepository.findByTrainerIdAndStartAtBetween(
@@ -179,12 +187,12 @@ public class PersonalTrainingService {
         PersonalTrainingBooking booking = getBookingById(bookingId);
 
         if (booking.getStatus() != PersonalTrainingStatus.BOOKED) {
-            throw new RuntimeException(
+            throw new BusinessException(
                     "Only booked sessions can be cancelled");
         }
 
         if (!booking.getStartAt().isAfter(Instant.now())) {
-            throw new RuntimeException(
+            throw new BusinessException(
                     "Started sessions cannot be cancelled");
         }
 
@@ -198,7 +206,7 @@ public class PersonalTrainingService {
         PersonalTrainingBooking booking = getBookingById(bookingId);
 
         if (booking.getStatus() != PersonalTrainingStatus.BOOKED) {
-            throw new RuntimeException(
+            throw new BusinessException(
                     "Only booked sessions can be completed");
         }
 
@@ -212,7 +220,7 @@ public class PersonalTrainingService {
         PersonalTrainingBooking booking = getBookingById(bookingId);
 
         if (booking.getStatus() != PersonalTrainingStatus.BOOKED) {
-            throw new RuntimeException(
+            throw new BusinessException(
                     "Only booked sessions can be marked as no-show");
         }
 
