@@ -10,15 +10,6 @@ import {
   getStaff,
 } from './services/api'
 
-function formatDateTime(value) {
-  if (!value) return '—'
-
-  return new Date(value).toLocaleString('en-IN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
-}
-
 function PersonalTrainingPage({ credentials }) {
   const [bookings, setBookings] = useState([])
   const [clients, setClients] = useState([])
@@ -74,6 +65,7 @@ function PersonalTrainingPage({ credentials }) {
 
   function updateForm(event) {
     const { name, value } = event.target
+
     setForm((previous) => ({
       ...previous,
       [name]: value,
@@ -85,8 +77,13 @@ function PersonalTrainingPage({ credentials }) {
     setError('')
     setSuccess('')
 
-    if (!form.clientId || !form.trainerId || !form.date ||
-        !form.startTime || !form.endTime) {
+    if (
+      !form.clientId ||
+      !form.trainerId ||
+      !form.date ||
+      !form.startTime ||
+      !form.endTime
+    ) {
       setError('Please complete all required booking fields.')
       return
     }
@@ -163,11 +160,47 @@ function PersonalTrainingPage({ credentials }) {
     }
   }
 
+  // Always calculate session dates using the studio timezone.
+  function studioDate(value) {
+    if (!value) return ''
+
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(value))
+  }
+
+  const today = studioDate(new Date())
+  const now = Date.now()
+
   const counts = {
     total: bookings.length,
     booked: bookings.filter((b) => b.status === 'BOOKED').length,
     completed: bookings.filter((b) => b.status === 'COMPLETED').length,
     cancelled: bookings.filter((b) => b.status === 'CANCELLED').length,
+
+    today: bookings.filter(
+      (b) =>
+        b.status === 'BOOKED' &&
+        studioDate(b.startAt) === today &&
+        b.endAt &&
+        new Date(b.endAt).getTime() >= now
+    ).length,
+
+    upcoming: bookings.filter(
+      (b) =>
+        b.status === 'BOOKED' &&
+        studioDate(b.startAt) > today
+    ).length,
+
+    past: bookings.filter(
+      (b) =>
+        b.status !== 'CANCELLED' &&
+        b.endAt &&
+        new Date(b.endAt).getTime() < now
+    ).length,
   }
 
   const filteredBookings =
@@ -281,6 +314,72 @@ function PersonalTrainingPage({ credentials }) {
           line-height: 1.1;
           font-weight: 750;
           color: #262941;
+        }
+
+        /* Today's, upcoming and past session overview */
+        .pt-schedule-overview {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 16px;
+          margin-bottom: 22px;
+        }
+
+        .pt-schedule-card {
+          display: flex;
+          align-items: center;
+          gap: 15px;
+          min-width: 0;
+          padding: 20px;
+          background: white;
+          border: 1px solid #ececf4;
+          border-radius: 15px;
+          box-shadow: 0 3px 12px rgba(35, 32, 70, .035);
+        }
+
+        .pt-schedule-icon {
+          width: 48px;
+          height: 48px;
+          flex-shrink: 0;
+          display: grid;
+          place-items: center;
+          border-radius: 14px;
+          font-size: 22px;
+          font-weight: 700;
+        }
+
+        .pt-schedule-icon.today {
+          color: #3978d7;
+          background: #eaf3ff;
+        }
+
+        .pt-schedule-icon.upcoming {
+          color: #7057e8;
+          background: #f0edff;
+        }
+
+        .pt-schedule-icon.past {
+          color: #269b60;
+          background: #e8f8ef;
+        }
+
+        .pt-schedule-label {
+          margin-bottom: 5px;
+          color: #777b90;
+          font-size: 12px;
+          font-weight: 600;
+        }
+
+        .pt-schedule-value {
+          color: #262941;
+          font-size: 27px;
+          line-height: 1.1;
+          font-weight: 750;
+        }
+
+        .pt-schedule-description {
+          margin-top: 5px;
+          color: #999bad;
+          font-size: 11px;
         }
 
         .pt-panel {
@@ -619,6 +718,10 @@ function PersonalTrainingPage({ credentials }) {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
 
+          .pt-schedule-overview {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
           .pt-form-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
@@ -669,6 +772,25 @@ function PersonalTrainingPage({ credentials }) {
 
           .pt-stat-label {
             font-size: 10px;
+          }
+
+          .pt-schedule-overview {
+            grid-template-columns: 1fr;
+            gap: 10px;
+          }
+
+          .pt-schedule-card {
+            padding: 15px;
+          }
+
+          .pt-schedule-icon {
+            width: 42px;
+            height: 42px;
+            font-size: 19px;
+          }
+
+          .pt-schedule-value {
+            font-size: 23px;
           }
 
           .pt-panel {
@@ -734,6 +856,41 @@ function PersonalTrainingPage({ credentials }) {
           <div>
             <div className="pt-stat-label">Cancelled</div>
             <div className="pt-stat-value">{counts.cancelled}</div>
+          </div>
+        </div>
+      </section>
+
+      <section className="pt-schedule-overview">
+        <div className="pt-schedule-card">
+          <div className="pt-schedule-icon today">◷</div>
+          <div>
+            <div className="pt-schedule-label">Today's Sessions</div>
+            <div className="pt-schedule-value">{counts.today}</div>
+            <div className="pt-schedule-description">
+              Sessions remaining today
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-schedule-card">
+          <div className="pt-schedule-icon upcoming">▣</div>
+          <div>
+            <div className="pt-schedule-label">Upcoming Sessions</div>
+            <div className="pt-schedule-value">{counts.upcoming}</div>
+            <div className="pt-schedule-description">
+              Booked for future dates
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-schedule-card">
+          <div className="pt-schedule-icon past">✓</div>
+          <div>
+            <div className="pt-schedule-label">Past Sessions</div>
+            <div className="pt-schedule-value">{counts.past}</div>
+            <div className="pt-schedule-description">
+              Non-cancelled sessions that have ended
+            </div>
           </div>
         </div>
       </section>
@@ -844,7 +1001,11 @@ function PersonalTrainingPage({ credentials }) {
             <span className="pt-form-hint">
               * Required fields. Client must have an active PT membership.
             </span>
-            <button className="pt-primary-button" type="submit" disabled={saving}>
+            <button
+              className="pt-primary-button"
+              type="submit"
+              disabled={saving}
+            >
               {saving ? 'Creating booking...' : '+ Create Booking'}
             </button>
           </div>
@@ -917,43 +1078,61 @@ function PersonalTrainingPage({ credentials }) {
                 {filteredBookings.map((booking) => (
                   <tr key={booking.id}>
                     <td>
-                      <span className="pt-person">{booking.clientName || '—'}</span>
+                      <span className="pt-person">
+                        {booking.clientName || '—'}
+                      </span>
                       <span className="pt-subtext">Client</span>
                     </td>
 
                     <td>
-                      <span className="pt-person">{booking.trainerName || '—'}</span>
+                      <span className="pt-person">
+                        {booking.trainerName || '—'}
+                      </span>
                       <span className="pt-subtext">Trainer</span>
                     </td>
 
                     <td>
                       {booking.startAt
-                        ? new Date(booking.startAt).toLocaleDateString('en-IN', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                          })
+                        ? new Date(booking.startAt).toLocaleDateString(
+                            'en-IN',
+                            {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                              timeZone: 'Asia/Kolkata',
+                            }
+                          )
                         : '—'}
                     </td>
 
                     <td>
                       {booking.startAt
-                        ? new Date(booking.startAt).toLocaleTimeString('en-IN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
+                        ? new Date(booking.startAt).toLocaleTimeString(
+                            'en-IN',
+                            {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              timeZone: 'Asia/Kolkata',
+                            }
+                          )
                         : '—'}
                       {' – '}
                       {booking.endAt
-                        ? new Date(booking.endAt).toLocaleTimeString('en-IN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
+                        ? new Date(booking.endAt).toLocaleTimeString(
+                            'en-IN',
+                            {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              timeZone: 'Asia/Kolkata',
+                            }
+                          )
                         : '—'}
                     </td>
 
                     <td>
-                      <span className={`pt-status ${(booking.status || '').toLowerCase()}`}>
+                      <span
+                        className={`pt-status ${(booking.status || '').toLowerCase()}`}
+                      >
                         {booking.status?.replace('_', ' ') || 'UNKNOWN'}
                       </span>
                     </td>
@@ -965,31 +1144,45 @@ function PersonalTrainingPage({ credentials }) {
                             type="button"
                             className="pt-action"
                             disabled={!!actionLoading}
-                            onClick={() => handleAction(booking.id, 'complete')}
+                            onClick={() =>
+                              handleAction(booking.id, 'complete')
+                            }
                           >
-                            {actionLoading === `${booking.id}-complete` ? '...' : 'Complete'}
+                            {actionLoading === `${booking.id}-complete`
+                              ? '...'
+                              : 'Complete'}
                           </button>
 
                           <button
                             type="button"
                             className="pt-action"
                             disabled={!!actionLoading}
-                            onClick={() => handleAction(booking.id, 'no-show')}
+                            onClick={() =>
+                              handleAction(booking.id, 'no-show')
+                            }
                           >
-                            {actionLoading === `${booking.id}-no-show` ? '...' : 'No-show'}
+                            {actionLoading === `${booking.id}-no-show`
+                              ? '...'
+                              : 'No-show'}
                           </button>
 
                           <button
                             type="button"
                             className="pt-action danger"
                             disabled={!!actionLoading}
-                            onClick={() => handleAction(booking.id, 'cancel')}
+                            onClick={() =>
+                              handleAction(booking.id, 'cancel')
+                            }
                           >
-                            {actionLoading === `${booking.id}-cancel` ? '...' : 'Cancel'}
+                            {actionLoading === `${booking.id}-cancel`
+                              ? '...'
+                              : 'Cancel'}
                           </button>
                         </div>
                       ) : (
-                        <span className="pt-subtext">No actions available</span>
+                        <span className="pt-subtext">
+                          No actions available
+                        </span>
                       )}
                     </td>
                   </tr>
