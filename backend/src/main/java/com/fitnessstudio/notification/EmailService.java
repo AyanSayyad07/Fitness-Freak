@@ -1,4 +1,3 @@
-
 package com.fitnessstudio.notification;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +42,28 @@ public class EmailService {
                 + activationLink + "\n\n"
                 + "This activation link is valid for 24 hours.\n\n"
                 + "If you did not expect this invitation, please ignore this email.\n\n"
+                + "Regards,\n"
+                + "Fitness Freak Team"
+        );
+
+        mailSender.send(message);
+    }
+
+    public void sendAnnouncementEmail(
+            String recipientEmail,
+            String recipientName,
+            String title,
+            String content) {
+
+        SimpleMailMessage message = new SimpleMailMessage();
+
+        message.setFrom(fromEmail);
+        message.setTo(recipientEmail);
+        message.setSubject(title);
+
+        message.setText(
+                "Hello " + recipientName + ",\n\n"
+                + content + "\n\n"
                 + "Regards,\n"
                 + "Fitness Freak Team"
         );

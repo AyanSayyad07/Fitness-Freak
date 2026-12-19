@@ -36,6 +36,13 @@ public class Notification {
     @Column(name = "sent_at")
     private Instant sentAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "email_status", nullable = false, length = 30)
+    private EmailDeliveryStatus emailStatus = EmailDeliveryStatus.NOT_REQUESTED;
+
+    @Column(name = "email_error", columnDefinition = "text")
+    private String emailError;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -107,6 +114,22 @@ public class Notification {
 
     public void setSentAt(Instant sentAt) {
         this.sentAt = sentAt;
+    }
+
+    public EmailDeliveryStatus getEmailStatus() {
+        return emailStatus;
+    }
+
+    public void setEmailStatus(EmailDeliveryStatus emailStatus) {
+        this.emailStatus = emailStatus;
+    }
+
+    public String getEmailError() {
+        return emailError;
+    }
+
+    public void setEmailError(String emailError) {
+        this.emailError = emailError;
     }
 
     public Instant getCreatedAt() {
