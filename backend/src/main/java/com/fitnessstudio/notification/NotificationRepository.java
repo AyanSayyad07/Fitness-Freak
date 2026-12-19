@@ -1,6 +1,7 @@
 package com.fitnessstudio.notification;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -14,4 +15,8 @@ public interface NotificationRepository
     List<Notification> findByType(NotificationType type);
 
     long countByUserIdAndReadFalse(UUID userId);
+
+    List<Notification> findAllByOrderByCreatedAtDesc();
+
+    List<Notification> findByUserIdOrderByCreatedAtDesc(UUID userId);
 }
