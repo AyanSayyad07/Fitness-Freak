@@ -179,6 +179,47 @@ public class ClientService {
         return toResponse(savedClient);
     }
 
+    // Resend activation invitation to a pending client
+    public void resendActivationInvitation(UUID clientId) {
+
+        Client client = findActiveClient(clientId);
+        User user = client.getUser();
+
+        if (user == null || user.getRole() != Role.CLIENT) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This client has no valid user account."
+            );
+        }
+
+        if (user.getStatus() != UserStatus.PENDING) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "An invitation can only be resent to a pending account."
+            );
+        }
+
+        String activationToken = activationTokenService.generateToken();
+
+        user.setActivationTokenHash(
+                activationTokenService.hashToken(activationToken)
+        );
+
+        user.setActivationExpiresAt(
+                activationTokenService.getTokenExpiry()
+        );
+
+        userRepository.save(user);
+
+        eventPublisher.publishEvent(
+                new AccountInvitationEvent(
+                        user.getEmail(),
+                        user.getFullName(),
+                        activationToken
+                )
+        );
+    }
+
     public ClientResponse updateClient(
             UUID clientId,
             CreateClientRequest request) {
