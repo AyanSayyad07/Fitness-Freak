@@ -4,7 +4,9 @@ package com.fitnessstudio.client.controller;
 import com.fitnessstudio.client.dto.ClientResponse;
 import com.fitnessstudio.client.dto.CreateClientRequest;
 import com.fitnessstudio.client.service.ClientService;
+
 import jakarta.validation.Valid;
+
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -51,5 +53,10 @@ public class ClientController {
     @PostMapping("/{clientId}/reactivate")
     public void reactivateClient(@PathVariable UUID clientId) {
         clientService.reactivateClient(clientId);
+    }
+
+    @PostMapping("/{clientId}/resend-invitation")
+    public void resendActivationInvitation(@PathVariable UUID clientId) {
+        clientService.resendActivationInvitation(clientId);
     }
 }
