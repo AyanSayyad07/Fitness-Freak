@@ -89,4 +89,12 @@ public class LeadService {
 
         return leadRepository.save(lead);
     }
+
+    public Lead updateLeadStatus(UUID leadId, LeadStatus status) {
+
+        Lead lead = getLeadById(leadId);
+        lead.setStatus(status);
+
+        return leadRepository.save(lead);
+    }
 }
