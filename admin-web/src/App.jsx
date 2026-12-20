@@ -10,6 +10,7 @@ import YogaPage from './YogaPage'
 import PersonalTrainingPage from './PersonalTrainingPage'
 import ReportsPage from './ReportsPage'
 import ActivationPage from './ActivationPage'
+import NotificationsPage from './NotificationsPage'
 import './App.css'
 
 const navigation = [
@@ -221,6 +222,8 @@ function App() {
           <PersonalTrainingPage credentials={credentials} />
         ) : activePage === 'Reports' ? (
           <ReportsPage credentials={credentials} />
+        ) : activePage === 'Notifications' ? (
+          <NotificationsPage credentials={credentials} />
         ) : activePage === 'Dashboard' ? (
           <>
             <section className="welcome-section">
