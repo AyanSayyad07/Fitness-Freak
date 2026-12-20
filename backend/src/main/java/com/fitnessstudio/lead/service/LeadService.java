@@ -3,6 +3,8 @@ package com.fitnessstudio.lead.service;
 import com.fitnessstudio.lead.Lead;
 import com.fitnessstudio.lead.LeadRepository;
 import com.fitnessstudio.lead.LeadStatus;
+import com.fitnessstudio.lead.dto.PublicLeadRequest;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,5 +50,23 @@ public class LeadService {
     @Transactional(readOnly = true)
     public List<Lead> getLeadsByEmail(String email) {
         return leadRepository.findByEmail(email);
+    }
+
+    public Lead createPublicLead(PublicLeadRequest request) {
+
+        Lead lead = new Lead();
+
+        lead.setFullName(request.fullName().trim());
+        lead.setPhone(request.phone().trim());
+        lead.setInterestedIn(request.interestedIn().trim());
+        lead.setSource("Website");
+        lead.setStatus(LeadStatus.NEW);
+        lead.setNotes(
+                request.message() == null || request.message().isBlank()
+                        ? null
+                        : request.message().trim()
+        );
+
+        return leadRepository.save(lead);
     }
 }
