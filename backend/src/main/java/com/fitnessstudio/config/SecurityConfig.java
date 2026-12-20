@@ -37,6 +37,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/activate")
                         .permitAll()
 
+                        // Public website enquiry submission
+                        .requestMatchers(HttpMethod.POST, "/api/leads/public")
+                        .permitAll()
+
+                        // Lead management: OWNER and STAFF only
+                        .requestMatchers("/api/leads/**")
+                        .hasAnyRole("OWNER", "STAFF")
+
                         // Staff management: OWNER only
                         .requestMatchers("/api/staff", "/api/staff/**")
                         .hasRole("OWNER")
@@ -130,7 +138,10 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-                List.of("http://localhost:5173"));
+                List.of(
+                        "http://localhost:5173",
+                        "http://localhost:5174"
+                ));
 
         configuration.setAllowedMethods(
                 List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
