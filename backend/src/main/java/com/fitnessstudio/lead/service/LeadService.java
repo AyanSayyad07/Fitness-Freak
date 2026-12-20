@@ -1,3 +1,4 @@
+
 package com.fitnessstudio.lead.service;
 
 import com.fitnessstudio.lead.Lead;
@@ -58,9 +59,28 @@ public class LeadService {
 
         lead.setFullName(request.fullName().trim());
         lead.setPhone(request.phone().trim());
-        lead.setInterestedIn(request.interestedIn().trim());
+
+        String interest = request.interestedIn().trim().toUpperCase();
+
+        if (interest.equals("GYM & FITNESS")) {
+            interest = "GYM";
+        }
+
+        if (!List.of(
+                "GYM",
+                "YOGA",
+                "COMBINED",
+                "PERSONAL_TRAINING",
+                "GROUP_FITNESS",
+                "OTHER"
+        ).contains(interest)) {
+            throw new IllegalArgumentException("Invalid interest selected");
+        }
+
+        lead.setInterestedIn(interest);
         lead.setSource("Website");
         lead.setStatus(LeadStatus.NEW);
+
         lead.setNotes(
                 request.message() == null || request.message().isBlank()
                         ? null
