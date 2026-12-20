@@ -342,3 +342,11 @@ export function markNotificationAsRead(credentials, notificationId) {
 export function getLeads(credentials) {
   return apiRequest('/api/leads', credentials)
 }
+
+// Update lead status
+export function updateLeadStatus(leadId, status, credentials) {
+  return apiRequest(`/api/leads/${leadId}/status`, credentials, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}

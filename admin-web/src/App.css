@@ -4557,3 +4557,37 @@ button {
   }
 }
 
+
+/* Leads status update dropdown */
+
+.leads-status-select {
+  width: 115px;
+  padding: 8px 9px;
+  border: 1px solid #e8e5f0;
+  border-radius: 7px;
+  outline: none;
+  background: #fff;
+  color: #514d61;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.leads-status-select:focus {
+  border-color: #a99af0;
+  box-shadow: 0 0 0 3px rgba(112, 87, 232, 0.08);
+}
+
+.leads-status-select:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.leads-updating {
+  display: block;
+  margin-top: 5px;
+  color: #7057e8;
+  font-size: 9px;
+}
+

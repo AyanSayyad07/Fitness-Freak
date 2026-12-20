@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
-import { getLeads } from './services/api'
+import { getLeads, updateLeadStatus } from './services/api'
 
 function LeadsPage({ credentials }) {
   const [leads, setLeads] = useState([])
@@ -8,6 +8,8 @@ function LeadsPage({ credentials }) {
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('ALL')
   const [search, setSearch] = useState('')
+  const [updatingId, setUpdatingId] = useState(null)
+  const [updateError, setUpdateError] = useState('')
 
   async function loadLeads() {
     setLoading(true)
@@ -26,6 +28,29 @@ function LeadsPage({ credentials }) {
   useEffect(() => {
     loadLeads()
   }, [credentials])
+
+  async function handleStatusChange(leadId, status) {
+    setUpdatingId(leadId)
+    setUpdateError('')
+
+    try {
+      const updatedLead = await updateLeadStatus(
+        leadId,
+        status,
+        credentials
+      )
+
+      setLeads((current) =>
+        current.map((lead) =>
+          lead.id === leadId ? updatedLead : lead
+        )
+      )
+    } catch (err) {
+      setUpdateError(err.message || 'Unable to update lead status.')
+    } finally {
+      setUpdatingId(null)
+    }
+  }
 
   const counts = useMemo(() => ({
     total: leads.length,
@@ -50,16 +75,7 @@ function LeadsPage({ credentials }) {
 
   function formatInterest(value) {
     if (!value) return 'Not specified'
-    return value.replaceAll('_', ' ').replaceAll('&', '&')
-  }
-
-  function formatDate(value) {
-    if (!value) return '—'
-    return new Date(value).toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    })
+    return value.replaceAll('_', ' ')
   }
 
   return (
@@ -129,6 +145,12 @@ function LeadsPage({ credentials }) {
           </span>
         </div>
 
+        {updateError && (
+          <div className="leads-error">
+            <p>{updateError}</p>
+          </div>
+        )}
+
         <div className="leads-toolbar">
           <div className="leads-search">
             <span>⌕</span>
@@ -182,6 +204,7 @@ function LeadsPage({ credentials }) {
                   <th>SOURCE</th>
                   <th>MESSAGE</th>
                   <th>STATUS</th>
+                  <th>UPDATE STATUS</th>
                 </tr>
               </thead>
 
@@ -220,12 +243,30 @@ function LeadsPage({ credentials }) {
                     </td>
 
                     <td>
-                      <span className={`leads-status ${(
-                        lead.status || 'NEW'
-                      ).toLowerCase()}`}>
+                      <span className={`leads-status ${(lead.status || 'NEW').toLowerCase()}`}>
                         <span />
                         {(lead.status || 'NEW').replaceAll('_', ' ')}
                       </span>
+                    </td>
+
+                    <td>
+                      <select
+                        className="leads-status-select"
+                        value={lead.status}
+                        disabled={updatingId === lead.id}
+                        onChange={(event) =>
+                          handleStatusChange(lead.id, event.target.value)
+                        }
+                      >
+                        <option value="NEW">New</option>
+                        <option value="CONTACTED">Contacted</option>
+                        <option value="FOLLOW_UP">Follow up</option>
+                        <option value="CONVERTED">Converted</option>
+                        <option value="LOST">Lost</option>
+                      </select>
+                      {updatingId === lead.id && (
+                        <small className="leads-updating">Saving...</small>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -236,7 +277,7 @@ function LeadsPage({ credentials }) {
 
         <div className="leads-card-footer">
           <span>Showing {filteredLeads.length} of {leads.length} enquiries</span>
-          <span>Last refreshed manually</span>
+          <span>Status changes save automatically</span>
         </div>
       </section>
     </div>
