@@ -11,6 +11,7 @@ import PersonalTrainingPage from './PersonalTrainingPage'
 import ReportsPage from './ReportsPage'
 import ActivationPage from './ActivationPage'
 import NotificationsPage from './NotificationsPage'
+import DashboardPage from './DashboardPage'
 import './App.css'
 
 const navigation = [
@@ -32,7 +33,6 @@ function App() {
   const [credentials, setCredentials] = useState(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [summary, setSummary] = useState(null)
   const [activePage, setActivePage] = useState('Dashboard')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -48,10 +48,9 @@ function App() {
     }
 
     try {
-      const dashboardData = await getDashboardSummary(loginCredentials)
+      await getDashboardSummary(loginCredentials)
 
       setCredentials(loginCredentials)
-      setSummary(dashboardData)
       setPassword('')
     } catch (err) {
       setError(err.message || 'Unable to log in. Please try again.')
@@ -62,7 +61,6 @@ function App() {
 
   function handleLogout() {
     setCredentials(null)
-    setSummary(null)
     setEmail('')
     setPassword('')
     setActivePage('Dashboard')
@@ -117,37 +115,6 @@ function App() {
       </div>
     )
   }
-
-  const stats = [
-    {
-      label: 'Total Clients',
-      value: summary?.totalClients ?? 0,
-      icon: '♙',
-      color: 'purple',
-      change: 'Registered clients',
-    },
-    {
-      label: 'Active Memberships',
-      value: summary?.activeMemberships ?? 0,
-      icon: '◇',
-      color: 'green',
-      change: 'Currently active',
-    },
-    {
-      label: "Today's Attendance",
-      value: summary?.todayCheckIns ?? 0,
-      icon: '◷',
-      color: 'orange',
-      change: 'Check-ins today',
-    },
-    {
-      label: 'Completed Payments',
-      value: summary?.completedPayments ?? 0,
-      icon: '₹',
-      color: 'blue',
-      change: 'Completed payment records',
-    },
-  ]
 
   return (
     <div className="app-layout">
@@ -206,7 +173,12 @@ function App() {
           </div>
         </header>
 
-        {activePage === 'Clients' ? (
+        {activePage === 'Dashboard' ? (
+          <DashboardPage
+            credentials={credentials}
+            onNavigate={setActivePage}
+          />
+        ) : activePage === 'Clients' ? (
           <ClientsPage credentials={credentials} />
         ) : activePage === 'Staff' ? (
           <StaffPage credentials={credentials} />
@@ -224,127 +196,6 @@ function App() {
           <ReportsPage credentials={credentials} />
         ) : activePage === 'Notifications' ? (
           <NotificationsPage credentials={credentials} />
-        ) : activePage === 'Dashboard' ? (
-          <>
-            <section className="welcome-section">
-              <div>
-                <h2>Welcome back!</h2>
-                <p>
-                  Here's what's happening at your fitness studio today.
-                </p>
-              </div>
-              <div className="date-label">Studio Overview</div>
-            </section>
-
-            <section className="stats-grid">
-              {stats.map((stat) => (
-                <div className="stat-card" key={stat.label}>
-                  <div className={`stat-icon ${stat.color}`}>
-                    {stat.icon}
-                  </div>
-                  <div className="stat-label">{stat.label}</div>
-                  <div className="stat-value">{stat.value}</div>
-                  <div className="stat-change">{stat.change}</div>
-                </div>
-              ))}
-            </section>
-
-            <section className="dashboard-grid">
-              <div className="panel revenue-panel">
-                <div className="panel-header">
-                  <div>
-                    <h3>Studio Overview</h3>
-                    <p>Current studio activity</p>
-                  </div>
-                </div>
-
-                <div className="revenue-total">
-                  {summary?.newLeads ?? 0}
-                </div>
-                <div className="revenue-caption">New leads</div>
-
-                <div className="empty-state">
-                  <strong>Yoga Sessions Today</strong>
-                  <p>
-                    {summary?.todayYogaSessions ?? 0} scheduled sessions
-                  </p>
-                </div>
-              </div>
-
-              <div className="panel attendance-panel">
-                <div className="panel-header">
-                  <div>
-                    <h3>Today's Attendance</h3>
-                    <p>Studio check-in overview</p>
-                  </div>
-                </div>
-
-                <div className="attendance-number">
-                  {summary?.todayCheckIns ?? 0}
-                </div>
-                <p className="attendance-caption">
-                  Members checked in today
-                </p>
-
-                <div className="attendance-footer">
-                  <span>
-                    Yoga sessions: {summary?.todayYogaSessions ?? 0}
-                  </span>
-                  <span>New leads: {summary?.newLeads ?? 0}</span>
-                </div>
-              </div>
-            </section>
-
-            <section className="dashboard-grid bottom-grid">
-              <div className="panel">
-                <div className="panel-header">
-                  <div>
-                    <h3>Recent Clients</h3>
-                    <p>Latest registered members</p>
-                  </div>
-                  <button
-                    className="view-button"
-                    onClick={() => setActivePage('Clients')}
-                  >
-                    View All →
-                  </button>
-                </div>
-
-                <div className="empty-state">
-                  <div className="empty-icon">♙</div>
-                  <strong>Client management</strong>
-                  <p>View and manage your studio clients.</p>
-                  <button onClick={() => setActivePage('Clients')}>
-                    Manage Clients
-                  </button>
-                </div>
-              </div>
-
-              <div className="panel">
-                <div className="panel-header">
-                  <div>
-                    <h3>Upcoming Classes</h3>
-                    <p>Your scheduled yoga sessions</p>
-                  </div>
-                  <button
-                    className="view-button"
-                    onClick={() => setActivePage('Yoga Classes')}
-                  >
-                    View All →
-                  </button>
-                </div>
-
-                <div className="empty-state">
-                  <div className="empty-icon">◉</div>
-                  <strong>Yoga class management</strong>
-                  <p>Manage your scheduled yoga batches.</p>
-                  <button onClick={() => setActivePage('Yoga Classes')}>
-                    Manage Classes
-                  </button>
-                </div>
-              </div>
-            </section>
-          </>
         ) : (
           <section className="panel page-placeholder">
             <div className="empty-icon">▦</div>
