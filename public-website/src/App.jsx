@@ -1,121 +1,316 @@
+
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
 import './App.css'
 
+const programs = [
+  {
+    number: '01',
+    title: 'GYM & FITNESS',
+    description: 'Build strength, improve endurance and achieve your fitness goals with structured workouts.',
+    tag: 'STRENGTH TRAINING',
+  },
+  {
+    number: '02',
+    title: 'YOGA',
+    description: 'Find your balance with guided yoga sessions designed for your mind and body.',
+    tag: 'MIND & BODY',
+  },
+  {
+    number: '03',
+    title: 'PERSONAL TRAINING',
+    description: 'Get individual attention and a training plan built around your personal goals.',
+    tag: 'PERSONAL COACHING',
+  },
+]
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [form, setForm] = useState({
+    name: '',
+    phone: '',
+    interest: 'Gym & Fitness',
+    message: '',
+  })
+  const [submitted, setSubmitted] = useState(false)
+
+  const closeMenu = () => setMenuOpen(false)
+
+  const handleSubmit = (event) => {
+    event.preventDefault()
+    setSubmitted(true)
+    setForm({
+      name: '',
+      phone: '',
+      interest: 'Gym & Fitness',
+      message: '',
+    })
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
+    <div className="website">
+      <header className="navbar">
+        <a href="#home" className="brand" onClick={closeMenu}>
+          <span className="brand-mark">FF</span>
+          <span className="brand-name">
+            FITNESS <strong>FREAK</strong>
+            <small>TRAIN HARD. LIVE STRONG.</small>
+          </span>
+        </a>
+
         <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+          className="menu-toggle"
+          onClick={() => setMenuOpen(!menuOpen)}
+          aria-label="Toggle navigation"
+          aria-expanded={menuOpen}
         >
-          Count is {count}
+          {menuOpen ? '✕' : '☰'}
         </button>
-      </section>
 
-      <div className="ticks"></div>
+        <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
+          <a href="#home" onClick={closeMenu}>Home</a>
+          <a href="#programs" onClick={closeMenu}>Programs</a>
+          <a href="#about" onClick={closeMenu}>About</a>
+          <a href="#contact" onClick={closeMenu}>Contact</a>
+          <a href="#contact" className="nav-cta" onClick={closeMenu}>
+            JOIN US <span>↗</span>
+          </a>
+        </nav>
+      </header>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <main>
+        <section className="hero-section" id="home">
+          <div className="hero-content">
+            <div className="eyebrow">
+              <span className="eyebrow-line"></span>
+              YOUR FITNESS. YOUR JOURNEY.
+            </div>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+            <h1>
+              BUILT BY
+              <br />
+              <span>DISCIPLINE.</span>
+              <br />
+              DEFINED BY
+              <br />
+              <span>STRENGTH.</span>
+            </h1>
+
+            <p>
+              More than a workout. It's a lifestyle.
+              Start your journey towards a stronger,
+              healthier and more confident you.
+            </p>
+
+            <div className="hero-actions">
+              <a href="#contact" className="primary-button">
+                START YOUR JOURNEY <span>↗</span>
+              </a>
+              <a href="#programs" className="text-button">
+                EXPLORE PROGRAMS →
+              </a>
+            </div>
+
+            <div className="hero-note">
+              <span className="note-dot"></span>
+              YOUR NEXT CHAPTER STARTS HERE
+            </div>
+          </div>
+
+          <div className="hero-visual">
+            <div className="hero-glow"></div>
+            <div className="hero-circle circle-one"></div>
+            <div className="hero-circle circle-two"></div>
+            <div className="hero-letter">FF</div>
+            <div className="hero-stamp">
+              <strong>NO</strong>
+              <strong>EXCUSES.</strong>
+              <span>ONLY PROGRESS.</span>
+            </div>
+            <div className="hero-vertical-text">FITNESS FREAK • EST. FOR YOUR GOALS</div>
+          </div>
+
+          <div className="hero-bottom">
+            <span>STRENGTH</span>
+            <span>·</span>
+            <span>DISCIPLINE</span>
+            <span>·</span>
+            <span>CONSISTENCY</span>
+          </div>
+        </section>
+
+        <section className="intro-strip">
+          <p>DON'T WISH FOR IT.</p>
+          <p className="intro-highlight">WORK FOR IT.</p>
+          <span>FITNESS FREAK</span>
+        </section>
+
+        <section className="programs-section section-padding" id="programs">
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">
+                <span className="eyebrow-line"></span>
+                WHAT WE OFFER
+              </div>
+              <h2>FIND YOUR <span>STRENGTH.</span></h2>
+            </div>
+            <p>
+              Whatever your goal, we have a place for you.
+              Find the program that moves you forward.
+            </p>
+          </div>
+
+          <div className="program-grid">
+            {programs.map((program) => (
+              <article className="program-card" key={program.number}>
+                <div className="program-top">
+                  <span>{program.number}</span>
+                  <span className="program-arrow">↗</span>
+                </div>
+                <div className="program-line"></div>
+                <span className="program-tag">{program.tag}</span>
+                <h3>{program.title}</h3>
+                <p>{program.description}</p>
+                <a href="#contact">ENQUIRE NOW →</a>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="about-section section-padding" id="about">
+          <div className="about-visual">
+            <div className="about-frame">
+              <span className="about-big-text">STRONG</span>
+              <span className="about-small-text">MIND. BODY. DISCIPLINE.</span>
+              <span className="about-number">FF / 01</span>
+            </div>
+          </div>
+
+          <div className="about-content">
+            <div className="eyebrow">
+              <span className="eyebrow-line"></span>
+              WHY FITNESS FREAK
+            </div>
+            <h2>YOUR GOALS.<br /><span>OUR COMMITMENT.</span></h2>
+            <p>
+              Every fitness journey is different. At Fitness Freak,
+              we believe in consistent effort, the right guidance
+              and a supportive environment that helps you become
+              your strongest self.
+            </p>
+
+            <div className="benefit-list">
+              <div><span>01</span> Training for different fitness goals</div>
+              <div><span>02</span> Guided gym and yoga sessions</div>
+              <div><span>03</span> Personal training options</div>
+              <div><span>04</span> A community that motivates you</div>
+            </div>
+
+            <a href="#contact" className="primary-button">
+              GET STARTED <span>↗</span>
+            </a>
+          </div>
+        </section>
+
+        <section className="cta-section">
+          <div className="eyebrow">
+            <span className="eyebrow-line"></span>
+            THE TIME IS NOW
+          </div>
+          <h2>STOP WAITING.<br /><span>START BECOMING.</span></h2>
+          <p>Your stronger version is waiting. Take the first step today.</p>
+          <a href="#contact" className="primary-button">
+            JOIN FITNESS FREAK <span>↗</span>
+          </a>
+        </section>
+
+        <section className="contact-section section-padding" id="contact">
+          <div className="contact-info">
+            <div className="eyebrow">
+              <span className="eyebrow-line"></span>
+              LET'S GET STARTED
+            </div>
+            <h2>READY TO<br /><span>MAKE A CHANGE?</span></h2>
+            <p>
+              Tell us what you're looking for.
+              Our team can help you explore the right program.
+            </p>
+            <div className="contact-note">
+              <span>FITNESS FREAK</span>
+              <small>YOUR FITNESS JOURNEY STARTS HERE.</small>
+            </div>
+          </div>
+
+          <form className="enquiry-form" onSubmit={handleSubmit}>
+            <h3>ENQUIRE NOW</h3>
+            <p>Fill in your details and take the first step.</p>
+
+            <label htmlFor="name">YOUR NAME</label>
+            <input
+              id="name"
+              type="text"
+              placeholder="Enter your name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+            />
+
+            <label htmlFor="phone">PHONE NUMBER</label>
+            <input
+              id="phone"
+              type="tel"
+              placeholder="Enter your phone number"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              required
+            />
+
+            <label htmlFor="interest">I'M INTERESTED IN</label>
+            <select
+              id="interest"
+              value={form.interest}
+              onChange={(e) => setForm({ ...form, interest: e.target.value })}
+            >
+              <option>Gym & Fitness</option>
+              <option>Yoga</option>
+              <option>Personal Training</option>
+              <option>Group Fitness</option>
+            </select>
+
+            <label htmlFor="message">MESSAGE (OPTIONAL)</label>
+            <textarea
+              id="message"
+              placeholder="Tell us about your fitness goals"
+              rows="3"
+              value={form.message}
+              onChange={(e) => setForm({ ...form, message: e.target.value })}
+            />
+
+            <button type="submit" className="primary-button form-button">
+              SEND ENQUIRY <span>↗</span>
+            </button>
+
+            {submitted && (
+              <p className="form-success">
+                Thank you! Your enquiry form is ready. Online submission
+                will be connected to the studio backend in a later step.
+              </p>
+            )}
+          </form>
+        </section>
+      </main>
+
+      <footer className="footer">
+        <a href="#home" className="brand">
+          <span className="brand-mark">FF</span>
+          <span className="brand-name">
+            FITNESS <strong>FREAK</strong>
+            <small>TRAIN HARD. LIVE STRONG.</small>
+          </span>
+        </a>
+        <p>© {new Date().getFullYear()} Fitness Freak. All rights reserved.</p>
+        <a href="#home" className="back-top">BACK TO TOP ↑</a>
+      </footer>
+    </div>
   )
 }
 
