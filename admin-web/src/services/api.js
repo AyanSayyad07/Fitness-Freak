@@ -309,3 +309,30 @@ export function markPersonalTrainingNoShow(credentials, bookingId) {
     method: 'PATCH',
   })
 }
+
+// Notifications
+
+export function getNotificationRecipients(credentials) {
+  return apiRequest('/api/notifications/recipients', credentials)
+}
+
+export function getNotificationHistory(credentials) {
+  return apiRequest('/api/notifications/history', credentials)
+}
+
+export function sendAnnouncement(credentials, announcementData) {
+  return apiRequest('/api/notifications/announcements', credentials, {
+    method: 'POST',
+    body: JSON.stringify(announcementData),
+  })
+}
+
+export function markNotificationAsRead(credentials, notificationId) {
+  return apiRequest(
+    `/api/notifications/${notificationId}/read`,
+    credentials,
+    {
+      method: 'PATCH',
+    }
+  )
+}
