@@ -12,11 +12,13 @@ import ReportsPage from './ReportsPage'
 import ActivationPage from './ActivationPage'
 import NotificationsPage from './NotificationsPage'
 import DashboardPage from './DashboardPage'
+import LeadsPage from './LeadsPage'
 import './App.css'
 
 const navigation = [
   { name: 'Dashboard', icon: '▦' },
   { name: 'Clients', icon: '♙' },
+  { name: 'Leads', icon: '♧' },
   { name: 'Staff', icon: '♧' },
   { name: 'Memberships', icon: '◇' },
   { name: 'Attendance', icon: '◷' },
@@ -49,7 +51,6 @@ function App() {
 
     try {
       await getDashboardSummary(loginCredentials)
-
       setCredentials(loginCredentials)
       setPassword('')
     } catch (err) {
@@ -180,6 +181,8 @@ function App() {
           />
         ) : activePage === 'Clients' ? (
           <ClientsPage credentials={credentials} />
+        ) : activePage === 'Leads' ? (
+          <LeadsPage credentials={credentials} />
         ) : activePage === 'Staff' ? (
           <StaffPage credentials={credentials} />
         ) : activePage === 'Memberships' ? (
