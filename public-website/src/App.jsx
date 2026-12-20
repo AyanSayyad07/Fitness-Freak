@@ -25,25 +25,60 @@ const programs = [
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
+
   const [form, setForm] = useState({
     name: '',
     phone: '',
     interest: 'Gym & Fitness',
     message: '',
   })
+
   const [submitted, setSubmitted] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
 
   const closeMenu = () => setMenuOpen(false)
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
-    setSubmitted(true)
-    setForm({
-      name: '',
-      phone: '',
-      interest: 'Gym & Fitness',
-      message: '',
-    })
+
+    setSubmitting(true)
+    setSubmitted(false)
+    setSubmitError('')
+
+    try {
+      const response = await fetch('http://localhost:8081/api/leads/public', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          fullName: form.name.trim(),
+          phone: form.phone.trim(),
+          interestedIn: form.interest,
+          message: form.message.trim(),
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Unable to submit your enquiry. Please try again.')
+      }
+
+      setSubmitted(true)
+
+      setForm({
+        name: '',
+        phone: '',
+        interest: 'Gym & Fitness',
+        message: '',
+      })
+    } catch (error) {
+      setSubmitError(
+        error.message || 'Something went wrong. Please try again.'
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -126,7 +161,9 @@ function App() {
               <strong>EXCUSES.</strong>
               <span>ONLY PROGRESS.</span>
             </div>
-            <div className="hero-vertical-text">FITNESS FREAK • EST. FOR YOUR GOALS</div>
+            <div className="hero-vertical-text">
+              FITNESS FREAK • EST. FOR YOUR GOALS
+            </div>
           </div>
 
           <div className="hero-bottom">
@@ -261,6 +298,8 @@ function App() {
               placeholder="Enter your phone number"
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              pattern="[+]?[0-9]{10,15}"
+              title="Enter a valid phone number with 10 to 15 digits."
               required
             />
 
@@ -285,14 +324,24 @@ function App() {
               onChange={(e) => setForm({ ...form, message: e.target.value })}
             />
 
-            <button type="submit" className="primary-button form-button">
-              SEND ENQUIRY <span>↗</span>
+            <button
+              type="submit"
+              className="primary-button form-button"
+              disabled={submitting}
+            >
+              {submitting ? 'SENDING...' : 'SEND ENQUIRY'} <span>↗</span>
             </button>
 
             {submitted && (
-              <p className="form-success">
-                Thank you! Your enquiry form is ready. Online submission
-                will be connected to the studio backend in a later step.
+              <p className="form-success" role="status">
+                Thank you! Your enquiry has been submitted successfully.
+                Our team will contact you soon.
+              </p>
+            )}
+
+            {submitError && (
+              <p className="form-error" role="alert">
+                {submitError}
               </p>
             )}
           </form>
