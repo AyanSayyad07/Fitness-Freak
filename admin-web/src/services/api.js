@@ -336,3 +336,9 @@ export function markNotificationAsRead(credentials, notificationId) {
     }
   )
 }
+
+// Leads
+
+export function getLeads(credentials) {
+  return apiRequest('/api/leads', credentials)
+}
