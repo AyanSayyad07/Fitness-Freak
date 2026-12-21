@@ -15,19 +15,53 @@ import DashboardPage from './DashboardPage'
 import LeadsPage from './LeadsPage'
 import './App.css'
 
-const navigation = [
-  { name: 'Dashboard', icon: 'D' },
-  { name: 'Clients', icon: 'C' },
-  { name: 'Leads', icon: 'L' },
-  { name: 'Staff', icon: 'S' },
-  { name: 'Memberships', icon: 'M' },
-  { name: 'Attendance', icon: 'A' },
-  { name: 'Yoga Classes', icon: 'Y' },
-  { name: 'Personal Training', icon: 'P' },
-  { name: 'Payments', icon: '₹' },
-  { name: 'Reports', icon: 'R' },
-  { name: 'Notifications', icon: 'N' },
+const navigationGroups = [
+  {
+    heading: 'OVERVIEW',
+    items: [
+      { name: 'Dashboard', icon: '▦', description: 'Studio overview and activity' },
+    ],
+  },
+  {
+    heading: 'MANAGEMENT',
+    items: [
+      { name: 'Clients', icon: '♙', description: 'Manage your studio clients' },
+      { name: 'Leads', icon: '◇', description: 'Manage enquiries and follow-ups' },
+      { name: 'Staff', icon: '♟', description: 'Manage your studio team' },
+      { name: 'Memberships', icon: '▤', description: 'Plans and memberships' },
+    ],
+  },
+  {
+    heading: 'OPERATIONS',
+    items: [
+      { name: 'Attendance', icon: '◷', description: 'Client check-ins and visits' },
+      { name: 'Yoga Classes', icon: '◉', description: 'Batches and yoga sessions' },
+      { name: 'Personal Training', icon: '◎', description: 'Personal training bookings' },
+      { name: 'Payments', icon: '₹', description: 'Payments and outstanding dues' },
+    ],
+  },
+  {
+    heading: 'INSIGHTS',
+    items: [
+      { name: 'Reports', icon: '▥', description: 'Studio performance and reports' },
+      { name: 'Notifications', icon: '♢', description: 'Announcements and messages' },
+    ],
+  },
 ]
+
+const pageDescriptions = {
+  Dashboard: 'Your studio at a glance',
+  Clients: 'Manage your registered clients',
+  Leads: 'Track enquiries and potential clients',
+  Staff: 'Manage your studio team',
+  Memberships: 'Manage plans and memberships',
+  Attendance: 'Track daily studio attendance',
+  'Yoga Classes': 'Manage yoga batches and sessions',
+  'Personal Training': 'Manage personal training sessions',
+  Payments: 'Track payments and outstanding balances',
+  Reports: 'Review your studio performance',
+  Notifications: 'Manage announcements and notifications',
+}
 
 function App() {
   const isActivationPage = window.location.pathname === '/activate'
@@ -82,47 +116,66 @@ function App() {
   if (!credentials) {
     return (
       <div className="login-page">
-        <form className="login-card" onSubmit={handleLogin}>
+        <div className="login-card">
           <div className="login-brand-logo">F</div>
-          <h1>FITNESS FREAK</h1>
-          <p className="login-subtitle">Studio Management System</p>
 
-          <h2>Admin Login</h2>
+          <div className="login-brand-name">FITNESS FREAK</div>
+          <p className="login-subtitle">STUDIO MANAGEMENT SYSTEM</p>
+
+          <div className="login-divider" />
+
+          <h2>Welcome back</h2>
           <p className="login-description">
-            Sign in with your owner or staff account.
+            Sign in to access your studio dashboard.
           </p>
 
-          <label htmlFor="email">Email Address</label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="Enter your email"
-            required
-          />
+          <form onSubmit={handleLogin}>
+            <label htmlFor="email">Email Address</label>
+            <input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="Enter your email"
+              autoComplete="username"
+              required
+            />
 
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Enter your password"
-            required
-          />
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
+            />
 
-          {error && <div className="login-error">{error}</div>}
+            {error && <div className="login-error">{error}</div>}
 
-          <button className="login-submit" type="submit" disabled={loading}>
-            {loading ? 'Signing in...' : 'Sign In'}
-          </button>
+            <button
+              className="login-submit"
+              type="submit"
+              disabled={loading}
+            >
+              {loading ? 'Signing in...' : 'Sign In'}
+              {!loading && <span>→</span>}
+            </button>
+          </form>
 
-          <p className="login-footer">Authorized staff only</p>
-        </form>
+          <p className="login-footer">
+            <span>●</span> Authorized staff only
+          </p>
+        </div>
       </div>
     )
   }
+
+  const currentDescription =
+    pageDescriptions[activePage] || 'Studio management workspace'
+
+  const userInitial = credentials.email.charAt(0).toUpperCase()
 
   return (
     <div className="app-layout">
@@ -137,10 +190,12 @@ function App() {
       <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
           <div className="brand-logo">F</div>
+
           <div className="brand-text">
             <h2>FITNESS FREAK</h2>
             <span>STUDIO MANAGEMENT</span>
           </div>
+
           <button
             className="sidebar-close"
             onClick={() => setSidebarOpen(false)}
@@ -150,36 +205,56 @@ function App() {
           </button>
         </div>
 
-        <div className="nav-heading">WORKSPACE</div>
+        <div className="sidebar-workspace">
+          <div className="workspace-indicator" />
+          <div>
+            <strong>Studio Workspace</strong>
+            <span>Management Portal</span>
+          </div>
+        </div>
 
         <nav className="navigation">
-          {navigation.map((item) => (
-            <button
-              key={item.name}
-              className={`nav-item ${activePage === item.name ? 'active' : ''}`}
-              onClick={() => navigateTo(item.name)}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              <span className="nav-label">{item.name}</span>
-              {activePage === item.name && (
-                <span className="nav-active-indicator" />
-              )}
-            </button>
+          {navigationGroups.map((group) => (
+            <div className="nav-group" key={group.heading}>
+              <div className="nav-heading">{group.heading}</div>
+
+              {group.items.map((item) => (
+                <button
+                  key={item.name}
+                  type="button"
+                  title={item.description}
+                  className={`nav-item ${
+                    activePage === item.name ? 'active' : ''
+                  }`}
+                  onClick={() => navigateTo(item.name)}
+                >
+                  <span className="nav-icon">{item.icon}</span>
+                  <span className="nav-label">{item.name}</span>
+
+                  {activePage === item.name && (
+                    <span className="nav-active-indicator" />
+                  )}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
 
         <div className="sidebar-bottom">
           <div className="profile">
-            <div className="avatar">
-              {credentials.email.charAt(0).toUpperCase()}
-            </div>
+            <div className="avatar">{userInitial}</div>
+
             <div className="profile-details">
-              <strong>{credentials.email}</strong>
+              <strong title={credentials.email}>{credentials.email}</strong>
               <span>Admin account</span>
             </div>
           </div>
 
-          <button className="logout-button" onClick={handleLogout}>
+          <button
+            type="button"
+            className="logout-button"
+            onClick={handleLogout}
+          >
             <span>↪</span>
             Log Out
           </button>
@@ -199,22 +274,23 @@ function App() {
 
             <div className="topbar-title">
               <div className="breadcrumb">
-                <span>Fitness Freak</span>
+                <span>Workspace</span>
                 <span className="breadcrumb-separator">/</span>
                 <strong>{activePage}</strong>
               </div>
+
               <h1>{activePage}</h1>
+              <p className="topbar-description">{currentDescription}</p>
             </div>
           </div>
 
           <div className="topbar-right">
             <div className="topbar-user">
-              <div className="top-avatar">
-                {credentials.email.charAt(0).toUpperCase()}
-              </div>
+              <div className="top-avatar">{userInitial}</div>
+
               <div className="topbar-user-details">
                 <strong>Admin</strong>
-                <span>{credentials.email}</span>
+                <span title={credentials.email}>{credentials.email}</span>
               </div>
             </div>
           </div>
