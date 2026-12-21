@@ -16,17 +16,17 @@ import LeadsPage from './LeadsPage'
 import './App.css'
 
 const navigation = [
-  { name: 'Dashboard', icon: '▦' },
-  { name: 'Clients', icon: '♙' },
-  { name: 'Leads', icon: '♧' },
-  { name: 'Staff', icon: '♧' },
-  { name: 'Memberships', icon: '◇' },
-  { name: 'Attendance', icon: '◷' },
-  { name: 'Yoga Classes', icon: '◉' },
-  { name: 'Personal Training', icon: '♧' },
+  { name: 'Dashboard', icon: 'D' },
+  { name: 'Clients', icon: 'C' },
+  { name: 'Leads', icon: 'L' },
+  { name: 'Staff', icon: 'S' },
+  { name: 'Memberships', icon: 'M' },
+  { name: 'Attendance', icon: 'A' },
+  { name: 'Yoga Classes', icon: 'Y' },
+  { name: 'Personal Training', icon: 'P' },
   { name: 'Payments', icon: '₹' },
-  { name: 'Reports', icon: '▥' },
-  { name: 'Notifications', icon: '♧' },
+  { name: 'Reports', icon: 'R' },
+  { name: 'Notifications', icon: 'N' },
 ]
 
 function App() {
@@ -38,6 +38,7 @@ function App() {
   const [activePage, setActivePage] = useState('Dashboard')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   async function handleLogin(event) {
     event.preventDefault()
@@ -65,7 +66,13 @@ function App() {
     setEmail('')
     setPassword('')
     setActivePage('Dashboard')
+    setSidebarOpen(false)
     setError('')
+  }
+
+  function navigateTo(page) {
+    setActivePage(page)
+    setSidebarOpen(false)
   }
 
   if (isActivationPage) {
@@ -119,26 +126,44 @@ function App() {
 
   return (
     <div className="app-layout">
-      <aside className="sidebar">
+      {sidebarOpen && (
+        <button
+          className="sidebar-overlay"
+          aria-label="Close navigation"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
           <div className="brand-logo">F</div>
-          <div>
+          <div className="brand-text">
             <h2>FITNESS FREAK</h2>
             <span>STUDIO MANAGEMENT</span>
           </div>
+          <button
+            className="sidebar-close"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close sidebar"
+          >
+            ×
+          </button>
         </div>
 
-        <div className="nav-heading">MENU</div>
+        <div className="nav-heading">WORKSPACE</div>
 
         <nav className="navigation">
           {navigation.map((item) => (
             <button
               key={item.name}
               className={`nav-item ${activePage === item.name ? 'active' : ''}`}
-              onClick={() => setActivePage(item.name)}
+              onClick={() => navigateTo(item.name)}
             >
               <span className="nav-icon">{item.icon}</span>
-              {item.name}
+              <span className="nav-label">{item.name}</span>
+              {activePage === item.name && (
+                <span className="nav-active-indicator" />
+              )}
             </button>
           ))}
         </nav>
@@ -148,13 +173,14 @@ function App() {
             <div className="avatar">
               {credentials.email.charAt(0).toUpperCase()}
             </div>
-            <div>
+            <div className="profile-details">
               <strong>{credentials.email}</strong>
               <span>Admin account</span>
             </div>
           </div>
 
           <button className="logout-button" onClick={handleLogout}>
+            <span>↪</span>
             Log Out
           </button>
         </div>
@@ -162,56 +188,78 @@ function App() {
 
       <main className="main-content">
         <header className="topbar">
-          <div>
-            <div className="breadcrumb">Fitness Freak / {activePage}</div>
-            <h1>{activePage}</h1>
+          <div className="topbar-left">
+            <button
+              className="menu-toggle"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation"
+            >
+              ☰
+            </button>
+
+            <div className="topbar-title">
+              <div className="breadcrumb">
+                <span>Fitness Freak</span>
+                <span className="breadcrumb-separator">/</span>
+                <strong>{activePage}</strong>
+              </div>
+              <h1>{activePage}</h1>
+            </div>
           </div>
 
           <div className="topbar-right">
-            <div className="top-avatar">
-              {credentials.email.charAt(0).toUpperCase()}
+            <div className="topbar-user">
+              <div className="top-avatar">
+                {credentials.email.charAt(0).toUpperCase()}
+              </div>
+              <div className="topbar-user-details">
+                <strong>Admin</strong>
+                <span>{credentials.email}</span>
+              </div>
             </div>
           </div>
         </header>
 
-        {activePage === 'Dashboard' ? (
-          <DashboardPage
-            credentials={credentials}
-            onNavigate={setActivePage}
-          />
-        ) : activePage === 'Clients' ? (
-          <ClientsPage credentials={credentials} />
-        ) : activePage === 'Leads' ? (
-          <LeadsPage credentials={credentials} />
-        ) : activePage === 'Staff' ? (
-          <StaffPage credentials={credentials} />
-        ) : activePage === 'Memberships' ? (
-          <MembershipsPage credentials={credentials} />
-        ) : activePage === 'Payments' ? (
-          <PaymentsPage credentials={credentials} />
-        ) : activePage === 'Attendance' ? (
-          <AttendancePage credentials={credentials} />
-        ) : activePage === 'Yoga Classes' ? (
-          <YogaPage credentials={credentials} />
-        ) : activePage === 'Personal Training' ? (
-          <PersonalTrainingPage credentials={credentials} />
-        ) : activePage === 'Reports' ? (
-          <ReportsPage credentials={credentials} />
-        ) : activePage === 'Notifications' ? (
-          <NotificationsPage credentials={credentials} />
-        ) : (
-          <section className="panel page-placeholder">
-            <div className="empty-icon">▦</div>
-            <h3>{activePage}</h3>
-            <p>
-              This module will be developed and connected to the backend
-              in the next steps.
-            </p>
-            <button onClick={() => setActivePage('Dashboard')}>
-              Back to Dashboard
-            </button>
-          </section>
-        )}
+        <div className="page-content">
+          {activePage === 'Dashboard' ? (
+            <DashboardPage
+              credentials={credentials}
+              onNavigate={navigateTo}
+            />
+          ) : activePage === 'Clients' ? (
+            <ClientsPage credentials={credentials} />
+          ) : activePage === 'Leads' ? (
+            <LeadsPage credentials={credentials} />
+          ) : activePage === 'Staff' ? (
+            <StaffPage credentials={credentials} />
+          ) : activePage === 'Memberships' ? (
+            <MembershipsPage credentials={credentials} />
+          ) : activePage === 'Payments' ? (
+            <PaymentsPage credentials={credentials} />
+          ) : activePage === 'Attendance' ? (
+            <AttendancePage credentials={credentials} />
+          ) : activePage === 'Yoga Classes' ? (
+            <YogaPage credentials={credentials} />
+          ) : activePage === 'Personal Training' ? (
+            <PersonalTrainingPage credentials={credentials} />
+          ) : activePage === 'Reports' ? (
+            <ReportsPage credentials={credentials} />
+          ) : activePage === 'Notifications' ? (
+            <NotificationsPage credentials={credentials} />
+          ) : (
+            <section className="panel page-placeholder">
+              <div className="empty-icon">F</div>
+              <h3>{activePage}</h3>
+              <p>
+                This module will be developed and connected to the backend
+                in the next steps.
+              </p>
+              <button onClick={() => navigateTo('Dashboard')}>
+                Back to Dashboard
+              </button>
+            </section>
+          )}
+        </div>
 
         <footer className="footer">
           <span>© 2026 Fitness Freak. All rights reserved.</span>
