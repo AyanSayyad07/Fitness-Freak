@@ -135,7 +135,7 @@ function AttendancePage({ credentials }) {
   }, [eligibleClients, checkInSearch])
 
   const filteredAttendance = useMemo(() => {
-    const searchText = search.toLowerCase()
+    const searchText = search.trim().toLowerCase()
 
     return attendance.filter((record) => {
       const matchesSearch =
@@ -159,67 +159,84 @@ function AttendancePage({ credentials }) {
   ).length
 
   return (
-    <section className="clients-page attendance-page">
-
-      <div className="clients-toolbar">
+    <section className="attendance-modern">
+      <div className="attendance-page-header">
         <div>
-          <h2>Attendance Management</h2>
-          <p>Manage gym check-ins, check-outs and attendance history.</p>
+          <span className="attendance-eyebrow">STUDIO ACTIVITY</span>
+          <h2>Attendance</h2>
+          <p>Manage client check-ins, monitor active visits and review attendance history.</p>
         </div>
 
-        <button className="add-client-button" onClick={loadData}>
-          ↻ Refresh
+        <button
+          className="attendance-refresh-button"
+          onClick={loadData}
+          disabled={loading || saving}
+        >
+          <span>↻</span> Refresh
         </button>
       </div>
 
-      {error && <div className="clients-error">{error}</div>}
-      {success && <div className="clients-success">{success}</div>}
-
-      <div className="stats-grid attendance-stats">
-
-        <div className="stat-card">
-          <div className="stat-icon purple">◷</div>
-          <div className="stat-label">Total Visits</div>
-          <div className="stat-value">{attendance.length}</div>
-          <div className="stat-change">Recorded attendance entries</div>
+      {error && (
+        <div className="attendance-alert attendance-alert-error">
+          <span>!</span>
+          {error}
         </div>
+      )}
 
-        <div className="stat-card">
-          <div className="stat-icon green">✓</div>
-          <div className="stat-label">Currently Inside</div>
-          <div className="stat-value">{activeVisits.length}</div>
-          <div className="stat-change">Active gym visits</div>
+      {success && (
+        <div className="attendance-alert attendance-alert-success">
+          <span>✓</span>
+          {success}
         </div>
+      )}
 
-        <div className="stat-card">
-          <div className="stat-icon blue">↗</div>
-          <div className="stat-label">Completed Visits</div>
-          <div className="stat-value">{completedVisits}</div>
-          <div className="stat-change">Checked-out visits</div>
-        </div>
-
-      </div>
-
-      {/* CLIENT CHECK-IN */}
-
-      <div className="panel attendance-checkin-panel">
-
-        <div className="panel-header">
-          <div>
-            <h3>Client Check-In</h3>
-            <p>Search and select a client to check in.</p>
+      <section className="attendance-stats-grid">
+        <div className="attendance-stat-card">
+          <div className="attendance-stat-top">
+            <span className="attendance-stat-icon attendance-purple">◷</span>
+            <span className="attendance-stat-caption">ALL RECORDS</span>
           </div>
+          <strong>{attendance.length}</strong>
+          <span className="attendance-stat-label">Total Visits</span>
+          <p>Recorded attendance entries</p>
         </div>
 
-        <form
-          className="attendance-checkin-form"
-          onSubmit={handleCheckIn}
-        >
+        <div className="attendance-stat-card">
+          <div className="attendance-stat-top">
+            <span className="attendance-stat-icon attendance-green">✓</span>
+            <span className="attendance-stat-caption">LIVE ACTIVITY</span>
+          </div>
+          <strong>{activeVisits.length}</strong>
+          <span className="attendance-stat-label">Currently Inside</span>
+          <p>Clients currently at the studio</p>
+        </div>
 
-          <label>
-            Search Client
+        <div className="attendance-stat-card">
+          <div className="attendance-stat-top">
+            <span className="attendance-stat-icon attendance-blue">↗</span>
+            <span className="attendance-stat-caption">CHECKED OUT</span>
+          </div>
+          <strong>{completedVisits}</strong>
+          <span className="attendance-stat-label">Completed Visits</span>
+          <p>Visits with completed check-out</p>
+        </div>
+      </section>
 
+      <section className="attendance-panel attendance-checkin-panel">
+        <div className="attendance-panel-heading">
+          <div>
+            <span className="attendance-section-kicker">QUICK ACTION</span>
+            <h3>Client Check-In</h3>
+            <p>Find an active client and record their arrival.</p>
+          </div>
+          <span className="attendance-heading-icon">＋</span>
+        </div>
+
+        <form className="attendance-checkin-form" onSubmit={handleCheckIn}>
+          <div className="attendance-field attendance-client-search-field">
+            <label htmlFor="attendance-client-search">Search Client</label>
             <input
+              id="attendance-client-search"
               type="search"
               value={checkInSearch}
               onChange={(event) => {
@@ -229,125 +246,124 @@ function AttendancePage({ credentials }) {
               placeholder="Enter client name or email..."
               autoComplete="off"
             />
-          </label>
 
-          {checkInSearch.trim() && !selectedClient && (
-            <div>
-              {filteredEligibleClients.length > 0 ? (
-                filteredEligibleClients.map((client) => (
-                  <button
-                    key={client.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedClient(String(client.id))
-                      setCheckInSearch(client.fullName)
-                    }}
-                    style={{
-                      display: 'block',
-                      width: '100%',
-                      padding: '12px',
-                      marginTop: '5px',
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <strong>{client.fullName}</strong>
-                    <br />
-                    {client.email}
-                  </button>
-                ))
-              ) : (
-                <p className="attendance-help">
-                  No matching available clients found.
-                </p>
-              )}
-            </div>
-          )}
+            {checkInSearch.trim() && !selectedClient && (
+              <div className="attendance-client-results">
+                {filteredEligibleClients.length > 0 ? (
+                  filteredEligibleClients.map((client) => (
+                    <button
+                      key={client.id}
+                      type="button"
+                      className="attendance-client-result"
+                      onClick={() => {
+                        setSelectedClient(String(client.id))
+                        setCheckInSearch(client.fullName)
+                      }}
+                    >
+                      <span className="attendance-client-avatar">
+                        {(client.fullName || '?').charAt(0).toUpperCase()}
+                      </span>
+                      <span className="attendance-client-result-details">
+                        <strong>{client.fullName}</strong>
+                        <small>{client.email}</small>
+                      </span>
+                      <span className="attendance-select-indicator">Select</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="attendance-no-results">
+                    No matching available clients found.
+                  </div>
+                )}
+              </div>
+            )}
 
-          {selectedClient && (
-            <p className="attendance-help">
-              Selected: {checkInSearch}
-            </p>
-          )}
+            {selectedClient && (
+              <div className="attendance-selected-client">
+                <span>✓</span>
+                Selected: {checkInSearch}
+              </div>
+            )}
+          </div>
 
-          <label>
-            Notes
-
+          <div className="attendance-field">
+            <label htmlFor="attendance-notes">Notes <span>(Optional)</span></label>
             <input
+              id="attendance-notes"
               type="text"
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
-              placeholder="Optional attendance notes"
+              placeholder="Add attendance notes..."
               maxLength="2000"
             />
-          </label>
+          </div>
 
           <button
             type="submit"
-            className="add-client-button"
+            className="attendance-checkin-button"
             disabled={saving || loading || !selectedClient}
           >
-            {saving ? 'Processing...' : 'Check In'}
+            {saving ? 'Processing...' : '✓ Check In Client'}
           </button>
-
         </form>
 
         {eligibleClients.length === 0 && !loading && (
-          <p className="attendance-help">
-            No available active clients. Clients already inside are excluded.
+          <p className="attendance-info-message">
+            All active clients are currently checked in, or no active clients are available.
           </p>
         )}
+      </section>
 
-      </div>
-
-      {/* CURRENTLY INSIDE */}
-
-      <div className="panel attendance-active-panel">
-
-        <div className="panel-header">
+      <section className="attendance-panel">
+        <div className="attendance-panel-heading">
           <div>
+            <span className="attendance-section-kicker">LIVE STATUS</span>
             <h3>Currently Inside</h3>
             <p>Clients who have checked in but not checked out.</p>
           </div>
 
-          <span className="attendance-count">
-            {activeVisits.length} inside
+          <span className="attendance-live-count">
+            <span></span>
+            {activeVisits.length} Inside
           </span>
         </div>
 
         {loading ? (
-          <div className="clients-message">
-            Loading active visits...
+          <div className="attendance-empty-state">
+            <p>Loading active visits...</p>
           </div>
         ) : activeVisits.length === 0 ? (
-          <div className="clients-message">
-            No clients are currently checked in.
+          <div className="attendance-empty-state">
+            <span className="attendance-empty-symbol">✓</span>
+            <strong>No active visits</strong>
+            <p>There are currently no clients checked in at the studio.</p>
           </div>
         ) : (
-          <div className="clients-table-wrapper">
-
-            <table className="clients-table">
+          <div className="attendance-table-wrapper">
+            <table className="attendance-table">
               <thead>
                 <tr>
-                  <th>Client</th>
-                  <th>Membership</th>
-                  <th>Check-In Time</th>
-                  <th>Checked In By</th>
-                  <th>Action</th>
+                  <th>CLIENT</th>
+                  <th>MEMBERSHIP</th>
+                  <th>CHECK-IN TIME</th>
+                  <th>CHECKED IN BY</th>
+                  <th>ACTION</th>
                 </tr>
               </thead>
-
               <tbody>
                 {activeVisits.map((visit) => (
                   <tr key={visit.id}>
-                    <td>{visit.clientName}</td>
+                    <td>
+                      <strong className="attendance-client-name">
+                        {visit.clientName}
+                      </strong>
+                    </td>
                     <td>{visit.membershipPlanName || '—'}</td>
                     <td>{formatDateTime(visit.checkInAt)}</td>
                     <td>{visit.checkedInByName || '—'}</td>
-
                     <td>
                       <button
-                        className="delete-client-button"
+                        className="attendance-checkout-button"
                         onClick={() => handleCheckOut(visit)}
                         disabled={saving}
                       >
@@ -358,116 +374,109 @@ function AttendancePage({ credentials }) {
                 ))}
               </tbody>
             </table>
-
           </div>
         )}
+      </section>
 
-      </div>
-
-      {/* ATTENDANCE HISTORY */}
-
-      <div className="panel clients-table-panel attendance-history-panel">
-
-        <div className="panel-header">
+      <section className="attendance-panel attendance-history-panel">
+        <div className="attendance-panel-heading attendance-history-heading">
           <div>
+            <span className="attendance-section-kicker">VISIT RECORDS</span>
             <h3>Attendance History</h3>
-            <p>All recorded gym visits.</p>
+            <p>Review previous and currently active gym visits.</p>
           </div>
+          <span className="attendance-history-total">
+            {filteredAttendance.length} Records
+          </span>
         </div>
 
-        <div className="clients-search">
-          <input
-            type="search"
-            placeholder="Search by client, membership or staff..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+        <div className="attendance-history-controls">
+          <div className="attendance-history-search">
+            <span>⌕</span>
+            <input
+              type="search"
+              placeholder="Search client, membership or staff..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
 
-          <span>{filteredAttendance.length} records</span>
-        </div>
-
-        <div className="client-status-filters">
-
-          <button
-            className={statusFilter === 'ALL' ? 'active' : ''}
-            onClick={() => setStatusFilter('ALL')}
-          >
-            All ({attendance.length})
-          </button>
-
-          <button
-            className={statusFilter === 'ACTIVE' ? 'active' : ''}
-            onClick={() => setStatusFilter('ACTIVE')}
-          >
-            Inside ({activeVisits.length})
-          </button>
-
-          <button
-            className={statusFilter === 'COMPLETED' ? 'active' : ''}
-            onClick={() => setStatusFilter('COMPLETED')}
-          >
-            Completed ({completedVisits})
-          </button>
-
+          <div className="attendance-filter-row">
+            <button
+              className={statusFilter === 'ALL' ? 'selected' : ''}
+              onClick={() => setStatusFilter('ALL')}
+            >
+              All <span>{attendance.length}</span>
+            </button>
+            <button
+              className={statusFilter === 'ACTIVE' ? 'selected' : ''}
+              onClick={() => setStatusFilter('ACTIVE')}
+            >
+              Inside <span>{activeVisits.length}</span>
+            </button>
+            <button
+              className={statusFilter === 'COMPLETED' ? 'selected' : ''}
+              onClick={() => setStatusFilter('COMPLETED')}
+            >
+              Completed <span>{completedVisits}</span>
+            </button>
+          </div>
         </div>
 
         {loading ? (
-          <div className="clients-message">
-            Loading attendance history...
+          <div className="attendance-empty-state">
+            <p>Loading attendance history...</p>
           </div>
         ) : filteredAttendance.length === 0 ? (
-          <div className="clients-message">
-            No matching attendance records found.
+          <div className="attendance-empty-state">
+            <span className="attendance-empty-symbol">⌕</span>
+            <strong>No matching attendance records</strong>
+            <p>Try changing your search or selecting another filter.</p>
           </div>
         ) : (
-          <div className="clients-table-wrapper">
-
-            <table className="clients-table">
-
+          <div className="attendance-table-wrapper">
+            <table className="attendance-table attendance-history-table">
               <thead>
                 <tr>
-                  <th>Client</th>
-                  <th>Membership</th>
-                  <th>Check-In</th>
-                  <th>Check-Out</th>
-                  <th>Checked In By</th>
-                  <th>Checked Out By</th>
-                  <th>Status</th>
+                  <th>CLIENT</th>
+                  <th>MEMBERSHIP</th>
+                  <th>CHECK-IN</th>
+                  <th>CHECK-OUT</th>
+                  <th>CHECKED IN BY</th>
+                  <th>CHECKED OUT BY</th>
+                  <th>STATUS</th>
                 </tr>
               </thead>
-
               <tbody>
                 {filteredAttendance.map((record) => (
                   <tr key={record.id}>
-                    <td>{record.clientName}</td>
+                    <td>
+                      <strong className="attendance-client-name">
+                        {record.clientName}
+                      </strong>
+                    </td>
                     <td>{record.membershipPlanName || '—'}</td>
                     <td>{formatDateTime(record.checkInAt)}</td>
                     <td>{formatDateTime(record.checkOutAt)}</td>
                     <td>{record.checkedInByName || '—'}</td>
                     <td>{record.checkedOutByName || '—'}</td>
-
                     <td>
                       <span
-                        className={`client-status-badge ${
-                          record.checkOutAt
-                            ? 'status-inactive'
-                            : 'status-active'
+                        className={`attendance-status ${
+                          record.checkOutAt ? 'completed' : 'inside'
                         }`}
                       >
+                        <span></span>
                         {record.checkOutAt ? 'Completed' : 'Inside'}
                       </span>
                     </td>
                   </tr>
                 ))}
               </tbody>
-
             </table>
-
           </div>
         )}
-
-      </div>
-
+      </section>
     </section>
   )
 }
