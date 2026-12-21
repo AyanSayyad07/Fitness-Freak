@@ -1,6 +1,6 @@
-
 package com.fitnessstudio.lead;
 
+import com.fitnessstudio.lead.dto.AssignLeadRequest;
 import com.fitnessstudio.lead.dto.LeadResponse;
 import com.fitnessstudio.lead.dto.PublicLeadRequest;
 import com.fitnessstudio.lead.dto.UpdateLeadStatusRequest;
@@ -51,6 +51,20 @@ public class LeadController {
 
         return LeadResponse.from(
                 leadService.updateLeadStatus(leadId, request.status())
+        );
+    }
+
+    // Assign lead to a staff member
+    @PatchMapping("/{leadId}/assign")
+    public LeadResponse assignLead(
+            @PathVariable UUID leadId,
+            @Valid @RequestBody AssignLeadRequest request) {
+
+        return LeadResponse.from(
+                leadService.assignLeadToStaff(
+                        leadId,
+                        request.staffId()
+                )
         );
     }
 }

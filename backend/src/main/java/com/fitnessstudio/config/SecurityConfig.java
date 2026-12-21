@@ -1,4 +1,3 @@
-
 package com.fitnessstudio.config;
 
 import java.util.List;
@@ -40,6 +39,10 @@ public class SecurityConfig {
                         // Public website enquiry submission
                         .requestMatchers(HttpMethod.POST, "/api/leads/public")
                         .permitAll()
+
+                        // Lead assignment: OWNER only
+                        .requestMatchers(HttpMethod.PATCH, "/api/leads/*/assign")
+                        .hasRole("OWNER")
 
                         // Lead management: OWNER and STAFF only
                         .requestMatchers("/api/leads/**")

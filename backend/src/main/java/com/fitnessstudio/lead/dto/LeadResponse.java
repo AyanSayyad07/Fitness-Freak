@@ -13,9 +13,12 @@ public record LeadResponse(
         String source,
         String status,
         Instant followUpAt,
-        String notes
+        String notes,
+        UUID assignedStaffId,
+        String assignedStaffName
 ) {
     public static LeadResponse from(Lead lead) {
+
         return new LeadResponse(
                 lead.getId(),
                 lead.getFullName(),
@@ -25,7 +28,13 @@ public record LeadResponse(
                 lead.getSource(),
                 lead.getStatus().name(),
                 lead.getFollowUpAt(),
-                lead.getNotes()
+                lead.getNotes(),
+                lead.getAssignedTo() == null
+                        ? null
+                        : lead.getAssignedTo().getId(),
+                lead.getAssignedTo() == null
+                        ? null
+                        : lead.getAssignedTo().getFullName()
         );
     }
 }

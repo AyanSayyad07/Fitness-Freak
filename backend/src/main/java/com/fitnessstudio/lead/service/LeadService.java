@@ -1,10 +1,13 @@
-
 package com.fitnessstudio.lead.service;
 
 import com.fitnessstudio.lead.Lead;
 import com.fitnessstudio.lead.LeadRepository;
 import com.fitnessstudio.lead.LeadStatus;
 import com.fitnessstudio.lead.dto.PublicLeadRequest;
+import com.fitnessstudio.user.Role;
+import com.fitnessstudio.user.User;
+import com.fitnessstudio.user.UserRepository;
+import com.fitnessstudio.user.UserStatus;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,9 +20,14 @@ import java.util.UUID;
 public class LeadService {
 
     private final LeadRepository leadRepository;
+    private final UserRepository userRepository;
 
-    public LeadService(LeadRepository leadRepository) {
+    public LeadService(
+            LeadRepository leadRepository,
+            UserRepository userRepository) {
+
         this.leadRepository = leadRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional(readOnly = true)
@@ -94,6 +102,30 @@ public class LeadService {
 
         Lead lead = getLeadById(leadId);
         lead.setStatus(status);
+
+        return leadRepository.save(lead);
+    }
+
+    public Lead assignLeadToStaff(UUID leadId, UUID staffId) {
+
+        Lead lead = getLeadById(leadId);
+
+        User staff = userRepository.findById(staffId)
+                .orElseThrow(() -> new RuntimeException("Staff member not found"));
+
+        if (staff.getRole() != Role.STAFF) {
+            throw new IllegalArgumentException(
+                    "Leads can only be assigned to STAFF members"
+            );
+        }
+
+        if (staff.getStatus() != UserStatus.ACTIVE) {
+            throw new IllegalArgumentException(
+                    "Only active staff members can receive leads"
+            );
+        }
+
+        lead.setAssignedTo(staff);
 
         return leadRepository.save(lead);
     }
