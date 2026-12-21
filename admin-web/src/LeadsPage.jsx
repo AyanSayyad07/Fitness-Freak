@@ -1,14 +1,22 @@
-
 import { useEffect, useMemo, useState } from 'react'
-import { getLeads, updateLeadStatus } from './services/api'
+import {
+  getLeads,
+  getStaff,
+  updateLeadStatus,
+  assignLeadToStaff,
+} from './services/api'
 
 function LeadsPage({ credentials }) {
   const [leads, setLeads] = useState([])
+  const [staff, setStaff] = useState([])
+  const [canAssign, setCanAssign] = useState(false)
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('ALL')
   const [search, setSearch] = useState('')
   const [updatingId, setUpdatingId] = useState(null)
+  const [assigningId, setAssigningId] = useState(null)
   const [updateError, setUpdateError] = useState('')
 
   async function loadLeads() {
@@ -25,8 +33,26 @@ function LeadsPage({ credentials }) {
     }
   }
 
+  async function loadAssignableStaff() {
+    try {
+      const data = await getStaff(credentials)
+
+      const activeStaff = Array.isArray(data)
+        ? data.filter((member) => member.status === 'ACTIVE')
+        : []
+
+      setStaff(activeStaff)
+      setCanAssign(true)
+    } catch {
+      // STAFF accounts cannot access the OWNER-only staff endpoint.
+      setStaff([])
+      setCanAssign(false)
+    }
+  }
+
   useEffect(() => {
     loadLeads()
+    loadAssignableStaff()
   }, [credentials])
 
   async function handleStatusChange(leadId, status) {
@@ -49,6 +75,31 @@ function LeadsPage({ credentials }) {
       setUpdateError(err.message || 'Unable to update lead status.')
     } finally {
       setUpdatingId(null)
+    }
+  }
+
+  async function handleAssignmentChange(leadId, staffId) {
+    if (!staffId) return
+
+    setAssigningId(leadId)
+    setUpdateError('')
+
+    try {
+      const updatedLead = await assignLeadToStaff(
+        leadId,
+        staffId,
+        credentials
+      )
+
+      setLeads((current) =>
+        current.map((lead) =>
+          lead.id === leadId ? updatedLead : lead
+        )
+      )
+    } catch (err) {
+      setUpdateError(err.message || 'Unable to assign this lead.')
+    } finally {
+      setAssigningId(null)
     }
   }
 
@@ -205,6 +256,7 @@ function LeadsPage({ credentials }) {
                   <th>MESSAGE</th>
                   <th>STATUS</th>
                   <th>UPDATE STATUS</th>
+                  <th>{canAssign ? 'ASSIGN STAFF' : 'ASSIGNED STAFF'}</th>
                 </tr>
               </thead>
 
@@ -264,8 +316,39 @@ function LeadsPage({ credentials }) {
                         <option value="CONVERTED">Converted</option>
                         <option value="LOST">Lost</option>
                       </select>
+
                       {updatingId === lead.id && (
                         <small className="leads-updating">Saving...</small>
+                      )}
+                    </td>
+
+                    <td>
+                      {canAssign ? (
+                        <>
+                          <select
+                            className="leads-status-select"
+                            value={lead.assignedStaffId || ''}
+                            disabled={assigningId === lead.id}
+                            onChange={(event) =>
+                              handleAssignmentChange(lead.id, event.target.value)
+                            }
+                          >
+                            <option value="">Unassigned</option>
+                            {staff.map((member) => (
+                              <option key={member.id} value={member.id}>
+                                {member.fullName}
+                              </option>
+                            ))}
+                          </select>
+
+                          {assigningId === lead.id && (
+                            <small className="leads-updating">Assigning...</small>
+                          )}
+                        </>
+                      ) : (
+                        <span>
+                          {lead.assignedStaffName || 'Not assigned'}
+                        </span>
                       )}
                     </td>
                   </tr>

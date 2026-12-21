@@ -350,3 +350,10 @@ export function updateLeadStatus(leadId, status, credentials) {
     body: JSON.stringify({ status }),
   })
 }
+// Assign lead to staff
+export function assignLeadToStaff(leadId, staffId, credentials) {
+  return apiRequest(`/api/leads/${leadId}/assign`, credentials, {
+    method: 'PATCH',
+    body: JSON.stringify({ staffId }),
+  })
+}
