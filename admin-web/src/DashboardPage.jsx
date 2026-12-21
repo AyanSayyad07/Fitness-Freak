@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getDashboardSummary,
@@ -5,6 +6,7 @@ import {
   getPayments,
   getYogaSessions,
   getMembershipsByStatus,
+  getLeads,
 } from './services/api'
 
 const currency = new Intl.NumberFormat('en-IN', {
@@ -53,6 +55,7 @@ function DashboardPage({ credentials, onNavigate }) {
   const [payments, setPayments] = useState([])
   const [sessions, setSessions] = useState([])
   const [memberships, setMemberships] = useState([])
+  const [leads, setLeads] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -68,6 +71,7 @@ function DashboardPage({ credentials, onNavigate }) {
         getYogaSessions(credentials),
         getMembershipsByStatus(credentials, 'ACTIVE'),
         getMembershipsByStatus(credentials, 'PENDING'),
+        getLeads(credentials),
       ])
 
       setSummary(results[0])
@@ -79,6 +83,8 @@ function DashboardPage({ credentials, onNavigate }) {
         ...getArray(results[4]),
         ...getArray(results[5]),
       ])
+
+      setLeads(getArray(results[6]))
     } catch (err) {
       setError(err.message || 'Unable to load dashboard data.')
     } finally {
@@ -115,6 +121,9 @@ function DashboardPage({ credentials, onNavigate }) {
       )
       .slice(0, 5)
 
+    // Display the first five leads returned by the Leads API.
+    const recentLeads = leads.slice(0, 5)
+
     const upcomingSessions = sessions
       .filter(
         (session) =>
@@ -149,10 +158,11 @@ function DashboardPage({ credentials, onNavigate }) {
       revenue,
       outstandingDues,
       recentClients,
+      recentLeads,
       upcomingSessions,
       expiringMemberships,
     }
-  }, [clients, payments, sessions, memberships, today])
+  }, [clients, payments, sessions, memberships, leads, today])
 
   const stats = [
     {
@@ -188,7 +198,9 @@ function DashboardPage({ credentials, onNavigate }) {
   if (loading) {
     return (
       <div className="dashboard-page">
-        <div className="dashboard-loading">Loading studio dashboard...</div>
+        <div className="dashboard-loading">
+          Loading studio dashboard...
+        </div>
       </div>
     )
   }
@@ -264,6 +276,7 @@ function DashboardPage({ credentials, onNavigate }) {
             </div>
           </section>
 
+          {/* Recent Clients and Recent Leads */}
           <section className="dashboard-content-grid">
             <div className="dashboard-panel">
               <div className="dashboard-panel-header">
@@ -277,7 +290,9 @@ function DashboardPage({ credentials, onNavigate }) {
               </div>
 
               {dashboardData.recentClients.length === 0 ? (
-                <div className="dashboard-empty">No clients found.</div>
+                <div className="dashboard-empty">
+                  No clients found.
+                </div>
               ) : (
                 <div className="dashboard-list">
                   {dashboardData.recentClients.map((client) => (
@@ -285,10 +300,12 @@ function DashboardPage({ credentials, onNavigate }) {
                       <div className="dashboard-client-avatar">
                         {(client.fullName || 'C').charAt(0).toUpperCase()}
                       </div>
+
                       <div className="dashboard-list-details">
                         <strong>{client.fullName}</strong>
                         <span>{client.email}</span>
                       </div>
+
                       <div className="dashboard-list-right">
                         <span className={`dashboard-status ${String(client.status || '').toLowerCase()}`}>
                           {client.status || 'UNKNOWN'}
@@ -301,6 +318,54 @@ function DashboardPage({ credentials, onNavigate }) {
               )}
             </div>
 
+            <div className="dashboard-panel">
+              <div className="dashboard-panel-header">
+                <div>
+                  <h3>Recent Leads</h3>
+                  <p>Latest enquiries and their assignments</p>
+                </div>
+                <button onClick={() => onNavigate('Leads')}>
+                  View All →
+                </button>
+              </div>
+
+              {dashboardData.recentLeads.length === 0 ? (
+                <div className="dashboard-empty">
+                  No leads found.
+                </div>
+              ) : (
+                <div className="dashboard-list">
+                  {dashboardData.recentLeads.map((lead) => (
+                    <div className="dashboard-list-item" key={lead.id}>
+                      <div className="dashboard-client-avatar">
+                        {(lead.fullName || 'L').charAt(0).toUpperCase()}
+                      </div>
+
+                      <div className="dashboard-list-details">
+                        <strong>{lead.fullName}</strong>
+                        <span>{lead.phone || 'No phone number'}</span>
+                        <span>
+                          Interested in: {lead.interestedIn || 'Not specified'}
+                        </span>
+                        <span>
+                          Staff: {lead.assignedStaffName || 'Unassigned'}
+                        </span>
+                      </div>
+
+                      <div className="dashboard-list-right">
+                        <span className={`dashboard-status ${String(lead.status || '').toLowerCase()}`}>
+                          {lead.status || 'NEW'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Upcoming Yoga Classes */}
+          <section className="dashboard-content-grid">
             <div className="dashboard-panel">
               <div className="dashboard-panel-header">
                 <div>
@@ -321,51 +386,19 @@ function DashboardPage({ credentials, onNavigate }) {
                   {dashboardData.upcomingSessions.map((session) => (
                     <div className="dashboard-list-item" key={session.id}>
                       <div className="dashboard-session-icon">◉</div>
+
                       <div className="dashboard-list-details">
                         <strong>{session.batchName}</strong>
                         <span>
                           Instructor: {session.instructorName || 'Not assigned'}
                         </span>
                       </div>
+
                       <div className="dashboard-list-right">
-                        <strong>{formatDate(`${session.sessionDate}T00:00:00`)}</strong>
+                        <strong>
+                          {formatDate(`${session.sessionDate}T00:00:00`)}
+                        </strong>
                         <small>{formatTime(session.startAt)}</small>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="dashboard-content-grid">
-            <div className="dashboard-panel">
-              <div className="dashboard-panel-header">
-                <div>
-                  <h3>Memberships Expiring Soon</h3>
-                  <p>Active memberships ending within 30 days</p>
-                </div>
-                <button onClick={() => onNavigate('Memberships')}>
-                  View All →
-                </button>
-              </div>
-
-              {dashboardData.expiringMemberships.length === 0 ? (
-                <div className="dashboard-empty">
-                  No memberships expiring in the next 30 days.
-                </div>
-              ) : (
-                <div className="dashboard-list">
-                  {dashboardData.expiringMemberships.map((membership) => (
-                    <div className="dashboard-list-item" key={membership.id}>
-                      <div className="dashboard-client-avatar">◇</div>
-                      <div className="dashboard-list-details">
-                        <strong>{membership.clientName}</strong>
-                        <span>{membership.planName}</span>
-                      </div>
-                      <div className="dashboard-list-right">
-                        <strong>{formatDate(`${membership.endDate}T00:00:00`)}</strong>
-                        <small>Expiry date</small>
                       </div>
                     </div>
                   ))}
@@ -404,6 +437,47 @@ function DashboardPage({ credentials, onNavigate }) {
                 Manage Yoga Classes
                 <span>→</span>
               </button>
+            </div>
+          </section>
+
+          {/* Memberships Expiring Soon */}
+          <section className="dashboard-content-grid">
+            <div className="dashboard-panel">
+              <div className="dashboard-panel-header">
+                <div>
+                  <h3>Memberships Expiring Soon</h3>
+                  <p>Active memberships ending within 30 days</p>
+                </div>
+                <button onClick={() => onNavigate('Memberships')}>
+                  View All →
+                </button>
+              </div>
+
+              {dashboardData.expiringMemberships.length === 0 ? (
+                <div className="dashboard-empty">
+                  No memberships expiring in the next 30 days.
+                </div>
+              ) : (
+                <div className="dashboard-list">
+                  {dashboardData.expiringMemberships.map((membership) => (
+                    <div className="dashboard-list-item" key={membership.id}>
+                      <div className="dashboard-client-avatar">◇</div>
+
+                      <div className="dashboard-list-details">
+                        <strong>{membership.clientName}</strong>
+                        <span>{membership.planName}</span>
+                      </div>
+
+                      <div className="dashboard-list-right">
+                        <strong>
+                          {formatDate(`${membership.endDate}T00:00:00`)}
+                        </strong>
+                        <small>Expiry date</small>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
         </>
