@@ -38,7 +38,7 @@ function ClientsPage({ credentials }) {
 
     try {
       const data = await getClients(credentials)
-      setClients(data)
+      setClients(Array.isArray(data) ? data : [])
     } catch (err) {
       setError(err.message || 'Unable to load clients.')
     } finally {
@@ -79,10 +79,7 @@ function ClientsPage({ credentials }) {
 
   function handleChange(event) {
     const { name, value } = event.target
-    setForm((previous) => ({
-      ...previous,
-      [name]: value,
-    }))
+    setForm(previous => ({ ...previous, [name]: value }))
   }
 
   async function handleSubmit(event) {
@@ -125,11 +122,9 @@ function ClientsPage({ credentials }) {
   }
 
   async function handleDeactivate(client) {
-    const confirmed = window.confirm(
-      `Are you sure you want to deactivate ${client.fullName}?`
-    )
-
-    if (!confirmed) return
+    if (!window.confirm(`Are you sure you want to deactivate ${client.fullName}?`)) {
+      return
+    }
 
     setError('')
     setSuccess('')
@@ -144,11 +139,9 @@ function ClientsPage({ credentials }) {
   }
 
   async function handleReactivate(client) {
-    const confirmed = window.confirm(
-      `Are you sure you want to reactivate ${client.fullName}?`
-    )
-
-    if (!confirmed) return
+    if (!window.confirm(`Are you sure you want to reactivate ${client.fullName}?`)) {
+      return
+    }
 
     setError('')
     setSuccess('')
@@ -162,7 +155,7 @@ function ClientsPage({ credentials }) {
     }
   }
 
-  const filteredClients = clients.filter((client) => {
+  const filteredClients = clients.filter(client => {
     const searchText = search.toLowerCase()
 
     const matchesSearch =
@@ -176,106 +169,161 @@ function ClientsPage({ credentials }) {
     return matchesSearch && matchesStatus
   })
 
-  const activeCount = clients.filter(
-    (client) => client.status === 'ACTIVE'
-  ).length
+  const activeCount = clients.filter(c => c.status === 'ACTIVE').length
+  const inactiveCount = clients.filter(c => c.status === 'INACTIVE').length
 
-  const inactiveCount = clients.filter(
-    (client) => client.status === 'INACTIVE'
-  ).length
+  function initials(name) {
+    return (name || 'C')
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(part => part.charAt(0).toUpperCase())
+      .join('')
+  }
 
   return (
     <section className="clients-page">
+
       <div className="clients-toolbar">
         <div>
-          <h2>Client Management</h2>
-          <p>View and manage your fitness studio clients.</p>
+          <span className="clients-eyebrow">CLIENT MANAGEMENT</span>
+          <h2>Manage Clients</h2>
+          <p>Manage your studio members and their account information.</p>
         </div>
 
         <button className="add-client-button" onClick={openAddForm}>
-          + Add Client
+          <span>＋</span> Add New Client
         </button>
       </div>
 
       {error && <div className="clients-error">{error}</div>}
       {success && <div className="clients-success">{success}</div>}
 
-      <div className="clients-search">
-        <input
-          type="search"
-          placeholder="Search by name, email or phone..."
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <span>{filteredClients.length} clients</span>
-      </div>
-
-      <div className="client-status-filters">
-        <button
-          className={statusFilter === 'ALL' ? 'active' : ''}
-          onClick={() => setStatusFilter('ALL')}
-        >
-          All ({clients.length})
-        </button>
-
-        <button
-          className={statusFilter === 'ACTIVE' ? 'active' : ''}
-          onClick={() => setStatusFilter('ACTIVE')}
-        >
-          Active ({activeCount})
-        </button>
-
-        <button
-          className={statusFilter === 'INACTIVE' ? 'active' : ''}
-          onClick={() => setStatusFilter('INACTIVE')}
-        >
-          Inactive ({inactiveCount})
-        </button>
-      </div>
-
-      <div className="panel clients-table-panel">
-        {loading ? (
-          <div className="clients-message">Loading clients...</div>
-        ) : filteredClients.length === 0 ? (
-          <div className="clients-message">
-            {search
-              ? 'No matching clients found.'
-              : statusFilter === 'INACTIVE'
-                ? 'No inactive clients found.'
-                : statusFilter === 'ACTIVE'
-                  ? 'No active clients found.'
-                  : 'No clients registered yet.'}
+      <div className="clients-overview">
+        <div className="clients-overview-card">
+          <div className="clients-overview-icon purple">♙</div>
+          <div>
+            <span>Total Clients</span>
+            <strong>{clients.length}</strong>
+            <small>All registered clients</small>
           </div>
-        ) : (
-          <div className="clients-table-wrapper">
+        </div>
+
+        <div className="clients-overview-card">
+          <div className="clients-overview-icon green">✓</div>
+          <div>
+            <span>Active Clients</span>
+            <strong>{activeCount}</strong>
+            <small>Currently active accounts</small>
+          </div>
+        </div>
+
+        <div className="clients-overview-card">
+          <div className="clients-overview-icon orange">○</div>
+          <div>
+            <span>Inactive Clients</span>
+            <strong>{inactiveCount}</strong>
+            <small>Deactivated accounts</small>
+          </div>
+        </div>
+      </div>
+
+      <div className="clients-directory">
+        <div className="clients-directory-header">
+          <div>
+            <h3>Client Directory</h3>
+            <p>Search and manage your registered clients.</p>
+          </div>
+
+          <button
+            className="clients-refresh"
+            onClick={loadClients}
+            disabled={loading}
+          >
+            ↻ Refresh
+          </button>
+        </div>
+
+        <div className="clients-controls">
+          <div className="clients-search">
+            <span>⌕</span>
+            <input
+              type="search"
+              placeholder="Search name, email or phone..."
+              value={search}
+              onChange={event => setSearch(event.target.value)}
+            />
+          </div>
+
+          <div className="client-status-filters">
+            {[
+              { value: 'ALL', label: 'All', count: clients.length },
+              { value: 'ACTIVE', label: 'Active', count: activeCount },
+              { value: 'INACTIVE', label: 'Inactive', count: inactiveCount },
+            ].map(filter => (
+              <button
+                key={filter.value}
+                className={statusFilter === filter.value ? 'active' : ''}
+                onClick={() => setStatusFilter(filter.value)}
+              >
+                {filter.label}
+                <span>{filter.count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="clients-results">
+          Showing <strong>{filteredClients.length}</strong> of {clients.length} clients
+        </div>
+
+        <div className="clients-table-wrapper">
+          {loading ? (
+            <div className="clients-message">Loading clients...</div>
+          ) : filteredClients.length === 0 ? (
+            <div className="clients-message">
+              <div className="clients-empty-icon">♙</div>
+              <strong>No clients found</strong>
+              <p>
+                {search
+                  ? 'Try changing your search.'
+                  : 'There are no clients in this category yet.'}
+              </p>
+            </div>
+          ) : (
             <table className="clients-table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Phone</th>
-                  <th>Gender</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th>CLIENT</th>
+                  <th>EMAIL ADDRESS</th>
+                  <th>PHONE</th>
+                  <th>GENDER</th>
+                  <th>STATUS</th>
+                  <th>ACTIONS</th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredClients.map((client) => (
+                {filteredClients.map(client => (
                   <tr key={client.id}>
-                    <td>{client.fullName || '—'}</td>
+                    <td>
+                      <div className="client-name-cell">
+                        <div className="client-table-avatar">
+                          {initials(client.fullName)}
+                        </div>
+                        <strong>{client.fullName || 'Unnamed Client'}</strong>
+                      </div>
+                    </td>
+
                     <td>{client.email || '—'}</td>
                     <td>{client.phone || '—'}</td>
                     <td>{client.gender || '—'}</td>
 
                     <td>
-                      <span
-                        className={`client-status-badge ${
-                          client.status === 'ACTIVE'
-                            ? 'status-active'
-                            : 'status-inactive'
-                        }`}
-                      >
+                      <span className={`client-status-badge ${
+                        client.status === 'ACTIVE' ? 'status-active' : 'status-inactive'
+                      }`}>
+                        <span className="status-dot" />
                         {client.status === 'ACTIVE' ? 'Active' : 'Inactive'}
                       </span>
                     </td>
@@ -310,19 +358,29 @@ function ClientsPage({ credentials }) {
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {showForm && (
-        <div className="client-modal-overlay">
+        <div
+          className="client-modal-overlay"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !saving) {
+              setShowForm(false)
+            }
+          }}
+        >
           <form className="client-form" onSubmit={handleSubmit}>
             <div className="client-form-header">
               <div>
+                <span className="clients-eyebrow">
+                  {editingId ? 'CLIENT INFORMATION' : 'NEW REGISTRATION'}
+                </span>
                 <h2>{editingId ? 'Edit Client' : 'Add New Client'}</h2>
                 <p>
                   {editingId
-                    ? 'Update client information.'
+                    ? 'Update the client information below.'
                     : 'An account activation invitation will be sent by email.'}
                 </p>
               </div>
@@ -331,6 +389,8 @@ function ClientsPage({ credentials }) {
                 type="button"
                 className="close-client-form"
                 onClick={() => setShowForm(false)}
+                disabled={saving}
+                aria-label="Close form"
               >
                 ×
               </button>
@@ -344,6 +404,7 @@ function ClientsPage({ credentials }) {
                   value={form.fullName}
                   onChange={handleChange}
                   maxLength="150"
+                  placeholder="Enter full name"
                   required
                 />
               </label>
@@ -356,6 +417,7 @@ function ClientsPage({ credentials }) {
                   value={form.email}
                   onChange={handleChange}
                   maxLength="255"
+                  placeholder="name@example.com"
                   required
                 />
               </label>
@@ -384,11 +446,7 @@ function ClientsPage({ credentials }) {
 
               <label>
                 Gender
-                <select
-                  name="gender"
-                  value={form.gender}
-                  onChange={handleChange}
-                >
+                <select name="gender" value={form.gender} onChange={handleChange}>
                   <option value="">Select gender</option>
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
@@ -403,6 +461,7 @@ function ClientsPage({ credentials }) {
                   value={form.emergencyContactName}
                   onChange={handleChange}
                   maxLength="150"
+                  placeholder="Contact person's name"
                 />
               </label>
 
@@ -426,6 +485,7 @@ function ClientsPage({ credentials }) {
                   onChange={handleChange}
                   maxLength="500"
                   rows="2"
+                  placeholder="Enter residential address"
                 />
               </label>
 
@@ -437,6 +497,7 @@ function ClientsPage({ credentials }) {
                   onChange={handleChange}
                   maxLength="2000"
                   rows="3"
+                  placeholder="Additional information..."
                 />
               </label>
             </div>
@@ -461,7 +522,7 @@ function ClientsPage({ credentials }) {
                 {saving
                   ? 'Saving...'
                   : editingId
-                    ? 'Update Client'
+                    ? 'Save Changes'
                     : 'Create Client'}
               </button>
             </div>
