@@ -7666,3 +7666,67 @@ textarea:focus {
     align-items: flex-start;
   }
 }
+
+/* Attendance client search dropdown - scroll fix */
+
+.attendance-checkin-panel {
+  position: relative;
+  z-index: 20;
+  overflow: visible;
+}
+
+.attendance-checkin-form {
+  position: relative;
+}
+
+.attendance-client-search-field {
+  position: relative;
+  z-index: 30;
+}
+
+.attendance-client-results {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+
+  height: auto;
+  max-height: 240px;
+  overflow-y: scroll;
+  overflow-x: hidden;
+
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #b8afea #f5f3fc;
+
+  background: #fff;
+  border: 1px solid #e8e6f1;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(32, 36, 56, 0.14);
+}
+
+.attendance-client-result {
+  flex-shrink: 0;
+  min-height: 58px;
+}
+
+.attendance-client-results::-webkit-scrollbar {
+  width: 7px;
+}
+
+.attendance-client-results::-webkit-scrollbar-track {
+  background: #f5f3fc;
+  border-radius: 10px;
+}
+
+.attendance-client-results::-webkit-scrollbar-thumb {
+  background: #b8afea;
+  border-radius: 10px;
+}
+
+.attendance-client-results::-webkit-scrollbar-thumb:hover {
+  background: #8d7ae9;
+}
+
