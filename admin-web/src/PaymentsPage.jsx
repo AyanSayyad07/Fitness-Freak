@@ -226,7 +226,6 @@ function PaymentsPage({ credentials }) {
     (payment) => payment.paymentStatus === 'COMPLETED'
   ).length
 
-  // Count pending memberships, not pending payment transactions.
   const pendingCount = memberships.filter(
     (membership) => membership.status === 'PENDING'
   ).length
@@ -323,7 +322,9 @@ function PaymentsPage({ credentials }) {
               >
                 {status === 'ALL'
                   ? 'All Payments'
-                  : status.charAt(0) + status.slice(1).toLowerCase()}
+                  : status === 'PENDING'
+                    ? 'Pending Transactions'
+                    : status.charAt(0) + status.slice(1).toLowerCase()}
               </button>
             )
           )}
@@ -338,12 +339,12 @@ function PaymentsPage({ credentials }) {
             <span className="payments-empty-icon">₹</span>
             <strong>
               {statusFilter === 'PENDING'
-                ? 'No pending payment records'
+                ? 'No pending transactions found'
                 : 'No payment records found'}
             </strong>
             <p>
               {statusFilter === 'PENDING'
-                ? 'A membership can have an unpaid balance without a pending payment record. Check the outstanding balances below.'
+                ? 'There are currently no payment transactions awaiting completion. Memberships with unpaid balances are listed separately under Outstanding Balances.'
                 : 'Payments matching your search or filter will appear here.'}
             </p>
           </div>
