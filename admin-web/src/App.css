@@ -7798,3 +7798,565 @@ textarea:focus {
 .attendance-client-results::-webkit-scrollbar-track {
   background: #f5f3fc;
 }
+
+/* ================================
+   YOGA MANAGEMENT PAGE
+================================ */
+
+.yoga-modern {
+  width: 100%;
+  color: #25263a;
+  padding-bottom: 25px;
+}
+
+.yoga-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.yoga-eyebrow {
+  display: block;
+  color: #8068e9;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  margin-bottom: 7px;
+}
+
+.yoga-page-header h2 {
+  margin: 0 0 6px;
+  color: #202435;
+  font-size: 25px;
+  font-weight: 750;
+}
+
+.yoga-page-header p,
+.yoga-panel-heading p {
+  margin: 0;
+  color: #85899a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.yoga-refresh-button,
+.yoga-primary-button,
+.yoga-secondary-button,
+.yoga-small-button {
+  border: 0;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.yoga-refresh-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  color: #5140bd;
+  background: #f0edff;
+  white-space: nowrap;
+}
+
+.yoga-refresh-button:hover {
+  background: #e5e0ff;
+}
+
+.yoga-refresh-icon {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.yoga-refresh-button:disabled,
+.yoga-primary-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.yoga-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.yoga-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 19px;
+  background: #fff;
+  border: 1px solid #eeedf5;
+  border-radius: 13px;
+  box-shadow: 0 3px 12px rgba(37, 35, 75, 0.035);
+}
+
+.yoga-stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.yoga-stat-icon.purple {
+  color: #7057e8;
+  background: #f0edff;
+}
+
+.yoga-stat-icon.blue {
+  color: #3685d8;
+  background: #eaf4ff;
+}
+
+.yoga-stat-icon.green {
+  color: #259a69;
+  background: #e9f8f0;
+}
+
+.yoga-stat-card span,
+.yoga-stat-card small {
+  display: block;
+  color: #85899a;
+  font-size: 12px;
+}
+
+.yoga-stat-card strong {
+  display: block;
+  margin: 4px 0;
+  color: #25263a;
+  font-size: 23px;
+  line-height: 1.2;
+}
+
+.yoga-stat-card small {
+  font-size: 11px;
+}
+
+.yoga-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px;
+  margin-bottom: 18px;
+  background: #f2f1f8;
+  border-radius: 11px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.yoga-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 8px;
+  color: #66697b;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.yoga-tab:hover {
+  color: #5140bd;
+}
+
+.yoga-tab.active {
+  color: #fff;
+  background: #7057e8;
+  box-shadow: 0 3px 8px rgba(112, 87, 232, 0.2);
+}
+
+.yoga-tab span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 20px;
+  background: rgba(120, 110, 150, 0.12);
+  font-size: 10px;
+}
+
+.yoga-tab.active span {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.yoga-alert {
+  padding: 12px 15px;
+  margin-bottom: 16px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.yoga-alert-error {
+  color: #b52e37;
+  background: #fff0f0;
+  border: 1px solid #ffdddd;
+}
+
+.yoga-alert-success {
+  color: #187a48;
+  background: #edfff4;
+  border: 1px solid #d3f4df;
+}
+
+.yoga-panel {
+  padding: 21px;
+  margin-bottom: 19px;
+  background: #fff;
+  border: 1px solid #eeedf5;
+  border-radius: 13px;
+  box-shadow: 0 3px 12px rgba(37, 35, 75, 0.035);
+}
+
+.yoga-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 19px;
+}
+
+.yoga-panel-heading h3 {
+  margin: 0 0 5px;
+  color: #25263a;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.yoga-edit-label {
+  padding: 5px 9px;
+  border-radius: 6px;
+  color: #7057e8;
+  background: #f0edff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}
+
+.yoga-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.yoga-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: #44475a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.yoga-field small {
+  color: #9698a6;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.yoga-field input,
+.yoga-field select {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid #e2e2ec;
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: #303246;
+  font-family: inherit;
+  font-size: 13px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.yoga-field input:focus,
+.yoga-field select:focus,
+.yoga-search:focus {
+  border-color: #927ff0;
+  box-shadow: 0 0 0 3px rgba(112, 87, 232, 0.1);
+}
+
+.yoga-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 19px;
+  flex-wrap: wrap;
+}
+
+.yoga-primary-button {
+  padding: 11px 17px;
+  color: #fff;
+  background: #7057e8;
+}
+
+.yoga-primary-button:hover {
+  background: #6046d4;
+  transform: translateY(-1px);
+}
+
+.yoga-secondary-button {
+  padding: 11px 15px;
+  color: #55566a;
+  background: #f0eff5;
+}
+
+.yoga-secondary-button:hover {
+  background: #e6e4ef;
+}
+
+.yoga-list-heading {
+  align-items: center;
+}
+
+.yoga-search {
+  width: 225px;
+  max-width: 100%;
+  height: 39px;
+  padding: 0 12px;
+  border: 1px solid #e3e2ec;
+  border-radius: 8px;
+  outline: none;
+  box-sizing: border-box;
+  color: #303246;
+  background: #fff;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.yoga-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.yoga-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+.yoga-table th {
+  padding: 12px 13px;
+  color: #85889a;
+  background: #f8f8fb;
+  border-bottom: 1px solid #ecebf2;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.yoga-table td {
+  padding: 14px 13px;
+  color: #626579;
+  border-bottom: 1px solid #f0eff5;
+  white-space: nowrap;
+}
+
+.yoga-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.yoga-table tbody tr:hover {
+  background: #fbfaff;
+}
+
+.yoga-table .yoga-main-cell {
+  color: #303246;
+  font-weight: 700;
+}
+
+.yoga-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.2px;
+}
+
+.yoga-status-active {
+  color: #218454;
+  background: #e9f8ef;
+}
+
+.yoga-status-completed {
+  color: #3473bd;
+  background: #edf5ff;
+}
+
+.yoga-status-inactive {
+  color: #bd4b4b;
+  background: #fff0f0;
+}
+
+.yoga-status-neutral {
+  color: #77798a;
+  background: #f0f0f4;
+}
+
+.yoga-action-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.yoga-small-button {
+  padding: 7px 10px;
+  color: #604acb;
+  background: #f0edff;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.yoga-small-button:hover {
+  background: #e5e0ff;
+}
+
+.yoga-small-button.danger {
+  color: #c0444b;
+  background: #fff0f0;
+}
+
+.yoga-small-button.danger:hover {
+  background: #ffe1e1;
+}
+
+.yoga-no-action {
+  color: #a1a2ae;
+  font-size: 11px;
+}
+
+.yoga-empty-state {
+  padding: 35px 18px;
+  color: #898b9b;
+  background: #fafafd;
+  border: 1px dashed #e4e2ed;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.yoga-session-form {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(180px, 0.8fr) auto;
+  align-items: end;
+  gap: 15px;
+}
+
+.yoga-schedule-button {
+  height: 42px;
+  white-space: nowrap;
+}
+
+.yoga-helper-text {
+  margin: 12px 0 0;
+  color: #a36a29;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .yoga-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .yoga-session-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .yoga-schedule-button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 650px) {
+  .yoga-page-header {
+    align-items: flex-start;
+  }
+
+  .yoga-page-header h2 {
+    font-size: 21px;
+  }
+
+  .yoga-stats-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .yoga-stat-card {
+    padding: 14px;
+  }
+
+  .yoga-panel {
+    padding: 15px;
+  }
+
+  .yoga-form-grid,
+  .yoga-session-form {
+    grid-template-columns: 1fr;
+  }
+
+  .yoga-schedule-button {
+    grid-column: auto;
+    width: 100%;
+  }
+
+  .yoga-list-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .yoga-search {
+    width: 100%;
+  }
+
+  .yoga-tabs {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .yoga-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 9px 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .yoga-page-header {
+    flex-direction: column;
+  }
+
+  .yoga-refresh-button {
+    align-self: flex-start;
+  }
+
+  .yoga-panel-heading {
+    flex-direction: column;
+  }
+}
