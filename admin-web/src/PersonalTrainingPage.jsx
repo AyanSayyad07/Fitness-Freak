@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import {
   getPersonalTrainingBookings,
@@ -35,21 +34,38 @@ function PersonalTrainingPage({ credentials }) {
     setError('')
 
     try {
-      const [bookingData, clientData, staffData] = await Promise.all([
-        getPersonalTrainingBookings(credentials),
-        getClients(credentials),
-        getStaff(credentials),
-      ])
+      const [bookingResult, clientResult, staffResult] =
+        await Promise.allSettled([
+          getPersonalTrainingBookings(credentials),
+          getClients(credentials),
+          getStaff(credentials),
+        ])
 
-      setBookings(Array.isArray(bookingData) ? bookingData : [])
-      setClients(
-        Array.isArray(clientData)
-          ? clientData.filter((client) => client.status === 'ACTIVE')
+      if (bookingResult.status === 'rejected') {
+        throw bookingResult.reason
+      }
+
+      setBookings(
+        Array.isArray(bookingResult.value)
+          ? bookingResult.value
           : []
       )
+
+      setClients(
+        clientResult.status === 'fulfilled' &&
+        Array.isArray(clientResult.value)
+          ? clientResult.value.filter(
+              (client) => client.status === 'ACTIVE'
+            )
+          : []
+      )
+
       setStaff(
-        Array.isArray(staffData)
-          ? staffData.filter((person) => person.status === 'ACTIVE')
+        staffResult.status === 'fulfilled' &&
+        Array.isArray(staffResult.value)
+          ? staffResult.value.filter(
+              (person) => person.status === 'ACTIVE'
+            )
           : []
       )
     } catch (err) {
@@ -138,6 +154,14 @@ function PersonalTrainingPage({ credentials }) {
   }
 
   async function handleAction(id, action) {
+    if (action === 'cancel') {
+      const confirmed = window.confirm(
+        'Are you sure you want to cancel this booking?'
+      )
+
+      if (!confirmed) return
+    }
+
     setError('')
     setSuccess('')
     setActionLoading(`${id}-${action}`)
@@ -160,7 +184,6 @@ function PersonalTrainingPage({ credentials }) {
     }
   }
 
-  // Always calculate session dates using the studio timezone.
   function studioDate(value) {
     if (!value) return ''
 
@@ -177,9 +200,18 @@ function PersonalTrainingPage({ credentials }) {
 
   const counts = {
     total: bookings.length,
-    booked: bookings.filter((b) => b.status === 'BOOKED').length,
-    completed: bookings.filter((b) => b.status === 'COMPLETED').length,
-    cancelled: bookings.filter((b) => b.status === 'CANCELLED').length,
+
+    booked: bookings.filter(
+      (b) => b.status === 'BOOKED'
+    ).length,
+
+    completed: bookings.filter(
+      (b) => b.status === 'COMPLETED'
+    ).length,
+
+    cancelled: bookings.filter(
+      (b) => b.status === 'CANCELLED'
+    ).length,
 
     today: bookings.filter(
       (b) =>
@@ -206,7 +238,9 @@ function PersonalTrainingPage({ credentials }) {
   const filteredBookings =
     filter === 'ALL'
       ? bookings
-      : bookings.filter((booking) => booking.status === filter)
+      : bookings.filter(
+          (booking) => booking.status === filter
+        )
 
   const filters = [
     { value: 'ALL', label: 'All bookings' },
@@ -227,9 +261,7 @@ function PersonalTrainingPage({ credentials }) {
           color: #20243a;
         }
 
-        .pt-page * {
-          box-sizing: border-box;
-        }
+        .pt-page * { box-sizing: border-box; }
 
         .pt-hero {
           display: flex;
@@ -241,7 +273,7 @@ function PersonalTrainingPage({ credentials }) {
           border-radius: 18px;
           color: white;
           background: linear-gradient(120deg, #5140b8, #8068ed);
-          box-shadow: 0 10px 28px rgba(91, 70, 190, 0.16);
+          box-shadow: 0 10px 28px rgba(91,70,190,.16);
         }
 
         .pt-hero h2 {
@@ -270,7 +302,7 @@ function PersonalTrainingPage({ credentials }) {
 
         .pt-stats {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-columns: repeat(4,minmax(0,1fr));
           gap: 16px;
           margin-bottom: 22px;
         }
@@ -284,7 +316,7 @@ function PersonalTrainingPage({ credentials }) {
           background: white;
           border: 1px solid #ececf4;
           border-radius: 15px;
-          box-shadow: 0 3px 12px rgba(35, 32, 70, .035);
+          box-shadow: 0 3px 12px rgba(35,32,70,.035);
         }
 
         .pt-stat-icon {
@@ -298,10 +330,10 @@ function PersonalTrainingPage({ credentials }) {
           font-weight: 700;
         }
 
-        .pt-stat-icon.purple { background: #f0edff; color: #7057e8; }
-        .pt-stat-icon.blue { background: #eaf3ff; color: #3978d7; }
-        .pt-stat-icon.green { background: #e8f8ef; color: #269b60; }
-        .pt-stat-icon.orange { background: #fff3e6; color: #e28b35; }
+        .pt-stat-icon.purple { background:#f0edff;color:#7057e8; }
+        .pt-stat-icon.blue { background:#eaf3ff;color:#3978d7; }
+        .pt-stat-icon.green { background:#e8f8ef;color:#269b60; }
+        .pt-stat-icon.orange { background:#fff3e6;color:#e28b35; }
 
         .pt-stat-label {
           color: #777b90;
@@ -316,10 +348,9 @@ function PersonalTrainingPage({ credentials }) {
           color: #262941;
         }
 
-        /* Today's, upcoming and past session overview */
         .pt-schedule-overview {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-columns: repeat(3,minmax(0,1fr));
           gap: 16px;
           margin-bottom: 22px;
         }
@@ -333,7 +364,7 @@ function PersonalTrainingPage({ credentials }) {
           background: white;
           border: 1px solid #ececf4;
           border-radius: 15px;
-          box-shadow: 0 3px 12px rgba(35, 32, 70, .035);
+          box-shadow: 0 3px 12px rgba(35,32,70,.035);
         }
 
         .pt-schedule-icon {
@@ -347,20 +378,9 @@ function PersonalTrainingPage({ credentials }) {
           font-weight: 700;
         }
 
-        .pt-schedule-icon.today {
-          color: #3978d7;
-          background: #eaf3ff;
-        }
-
-        .pt-schedule-icon.upcoming {
-          color: #7057e8;
-          background: #f0edff;
-        }
-
-        .pt-schedule-icon.past {
-          color: #269b60;
-          background: #e8f8ef;
-        }
+        .pt-schedule-icon.today { color:#3978d7;background:#eaf3ff; }
+        .pt-schedule-icon.upcoming { color:#7057e8;background:#f0edff; }
+        .pt-schedule-icon.past { color:#269b60;background:#e8f8ef; }
 
         .pt-schedule-label {
           margin-bottom: 5px;
@@ -388,7 +408,7 @@ function PersonalTrainingPage({ credentials }) {
           border-radius: 16px;
           padding: 23px;
           margin-bottom: 22px;
-          box-shadow: 0 4px 16px rgba(35, 32, 70, .035);
+          box-shadow: 0 4px 16px rgba(35,32,70,.035);
           min-width: 0;
         }
 
@@ -433,7 +453,7 @@ function PersonalTrainingPage({ credentials }) {
 
         .pt-form-grid {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-columns: repeat(3,minmax(0,1fr));
           gap: 18px;
         }
 
@@ -462,18 +482,16 @@ function PersonalTrainingPage({ credentials }) {
           color: #292c43;
           font-size: 13px;
           outline: none;
-          transition: border .2s, box-shadow .2s;
+          transition: border .2s,box-shadow .2s;
         }
 
         .pt-field input:focus,
         .pt-field select:focus {
           border-color: #8068ed;
-          box-shadow: 0 0 0 3px rgba(112, 87, 232, .11);
+          box-shadow: 0 0 0 3px rgba(112,87,232,.11);
         }
 
-        .pt-field input::placeholder {
-          color: #a4a6b4;
-        }
+        .pt-field input::placeholder { color:#a4a6b4; }
 
         .pt-form-footer {
           display: flex;
@@ -500,7 +518,7 @@ function PersonalTrainingPage({ credentials }) {
           font-size: 13px;
           font-weight: 650;
           cursor: pointer;
-          transition: background .2s, transform .2s;
+          transition: background .2s,transform .2s;
         }
 
         .pt-primary-button:hover {
@@ -525,9 +543,7 @@ function PersonalTrainingPage({ credentials }) {
           cursor: pointer;
         }
 
-        .pt-refresh-button:hover {
-          background: #f6f4ff;
-        }
+        .pt-refresh-button:hover { background:#f6f4ff; }
 
         .pt-alert {
           padding: 13px 16px;
@@ -610,9 +626,7 @@ function PersonalTrainingPage({ credentials }) {
           vertical-align: middle;
         }
 
-        .pt-table tbody tr:hover {
-          background: #fcfbff;
-        }
+        .pt-table tbody tr:hover { background:#fcfbff; }
 
         .pt-person {
           color: #292c43;
@@ -637,10 +651,10 @@ function PersonalTrainingPage({ credentials }) {
           white-space: nowrap;
         }
 
-        .pt-status.booked { color: #5b49bd; background: #f0edff; }
-        .pt-status.completed { color: #218354; background: #e9f8ef; }
-        .pt-status.cancelled { color: #b64d55; background: #fff0f0; }
-        .pt-status.no_show { color: #b47722; background: #fff5e6; }
+        .pt-status.booked { color:#5b49bd;background:#f0edff; }
+        .pt-status.completed { color:#218354;background:#e9f8ef; }
+        .pt-status.cancelled { color:#b64d55;background:#fff0f0; }
+        .pt-status.no_show { color:#b47722;background:#fff5e6; }
 
         .pt-actions {
           display: flex;
@@ -659,18 +673,14 @@ function PersonalTrainingPage({ credentials }) {
           cursor: pointer;
         }
 
-        .pt-action:hover {
-          background: #f5f3ff;
-        }
+        .pt-action:hover { background:#f5f3ff; }
 
         .pt-action.danger {
           color: #c14e57;
           border-color: #f3d9db;
         }
 
-        .pt-action.danger:hover {
-          background: #fff2f2;
-        }
+        .pt-action.danger:hover { background:#fff2f2; }
 
         .pt-action:disabled {
           opacity: .5;
@@ -713,108 +723,32 @@ function PersonalTrainingPage({ credentials }) {
           margin-left: 5px;
         }
 
-        @media (max-width: 1050px) {
-          .pt-stats {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-
-          .pt-schedule-overview {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-
-          .pt-form-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
+        @media (max-width:1050px) {
+          .pt-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+          .pt-schedule-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+          .pt-form-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
         }
 
-        @media (max-width: 600px) {
-          .pt-page {
-            padding-top: 3px;
-          }
-
-          .pt-hero {
-            padding: 22px 19px;
-            border-radius: 14px;
-          }
-
-          .pt-hero h2 {
-            font-size: 20px;
-          }
-
-          .pt-hero p {
-            font-size: 12px;
-          }
-
-          .pt-hero-icon {
-            width: 45px;
-            height: 45px;
-            font-size: 22px;
-          }
-
-          .pt-stats {
-            gap: 10px;
-          }
-
-          .pt-stat {
-            padding: 13px 10px;
-            gap: 9px;
-          }
-
-          .pt-stat-icon {
-            width: 36px;
-            height: 36px;
-            font-size: 17px;
-          }
-
-          .pt-stat-value {
-            font-size: 21px;
-          }
-
-          .pt-stat-label {
-            font-size: 10px;
-          }
-
-          .pt-schedule-overview {
-            grid-template-columns: 1fr;
-            gap: 10px;
-          }
-
-          .pt-schedule-card {
-            padding: 15px;
-          }
-
-          .pt-schedule-icon {
-            width: 42px;
-            height: 42px;
-            font-size: 19px;
-          }
-
-          .pt-schedule-value {
-            font-size: 23px;
-          }
-
-          .pt-panel {
-            padding: 16px 13px;
-            border-radius: 13px;
-          }
-
-          .pt-form-grid {
-            grid-template-columns: 1fr;
-            gap: 14px;
-          }
-
-          .pt-form-footer {
-            align-items: stretch;
-            flex-direction: column;
-          }
-
-          .pt-form-footer button {
-            width: 100%;
-          }
-
-          .pt-panel-header h3 {
-            font-size: 15px;
-          }
+        @media (max-width:600px) {
+          .pt-page { padding-top:3px; }
+          .pt-hero { padding:22px 19px;border-radius:14px; }
+          .pt-hero h2 { font-size:20px; }
+          .pt-hero p { font-size:12px; }
+          .pt-hero-icon { width:45px;height:45px;font-size:22px; }
+          .pt-stats { gap:10px; }
+          .pt-stat { padding:13px 10px;gap:9px; }
+          .pt-stat-icon { width:36px;height:36px;font-size:17px; }
+          .pt-stat-value { font-size:21px; }
+          .pt-stat-label { font-size:10px; }
+          .pt-schedule-overview { grid-template-columns:1fr;gap:10px; }
+          .pt-schedule-card { padding:15px; }
+          .pt-schedule-icon { width:42px;height:42px;font-size:19px; }
+          .pt-schedule-value { font-size:23px; }
+          .pt-panel { padding:16px 13px;border-radius:13px; }
+          .pt-form-grid { grid-template-columns:1fr;gap:14px; }
+          .pt-form-footer { align-items:stretch;flex-direction:column; }
+          .pt-form-footer button { width:100%; }
+          .pt-panel-header h3 { font-size:15px; }
         }
       `}</style>
 
@@ -866,9 +800,7 @@ function PersonalTrainingPage({ credentials }) {
           <div>
             <div className="pt-schedule-label">Today's Sessions</div>
             <div className="pt-schedule-value">{counts.today}</div>
-            <div className="pt-schedule-description">
-              Sessions remaining today
-            </div>
+            <div className="pt-schedule-description">Sessions remaining today</div>
           </div>
         </div>
 
@@ -877,9 +809,7 @@ function PersonalTrainingPage({ credentials }) {
           <div>
             <div className="pt-schedule-label">Upcoming Sessions</div>
             <div className="pt-schedule-value">{counts.upcoming}</div>
-            <div className="pt-schedule-description">
-              Booked for future dates
-            </div>
+            <div className="pt-schedule-description">Booked for future dates</div>
           </div>
         </div>
 
@@ -888,9 +818,7 @@ function PersonalTrainingPage({ credentials }) {
           <div>
             <div className="pt-schedule-label">Past Sessions</div>
             <div className="pt-schedule-value">{counts.past}</div>
-            <div className="pt-schedule-description">
-              Non-cancelled sessions that have ended
-            </div>
+            <div className="pt-schedule-description">Non-cancelled sessions that have ended</div>
           </div>
         </div>
       </section>
@@ -913,36 +841,20 @@ function PersonalTrainingPage({ credentials }) {
           <div className="pt-form-grid">
             <div className="pt-field">
               <label htmlFor="pt-client">Select Client *</label>
-              <select
-                id="pt-client"
-                name="clientId"
-                value={form.clientId}
-                onChange={updateForm}
-                required
-              >
+              <select id="pt-client" name="clientId" value={form.clientId} onChange={updateForm} required>
                 <option value="">Choose a client</option>
                 {clients.map((client) => (
-                  <option key={client.id} value={client.id}>
-                    {client.fullName}
-                  </option>
+                  <option key={client.id} value={client.id}>{client.fullName}</option>
                 ))}
               </select>
             </div>
 
             <div className="pt-field">
               <label htmlFor="pt-trainer">Select Trainer *</label>
-              <select
-                id="pt-trainer"
-                name="trainerId"
-                value={form.trainerId}
-                onChange={updateForm}
-                required
-              >
+              <select id="pt-trainer" name="trainerId" value={form.trainerId} onChange={updateForm} required>
                 <option value="">Choose a trainer</option>
                 {staff.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.fullName}
-                  </option>
+                  <option key={person.id} value={person.id}>{person.fullName}</option>
                 ))}
               </select>
             </div>
@@ -954,7 +866,7 @@ function PersonalTrainingPage({ credentials }) {
                 type="date"
                 name="date"
                 value={form.date}
-                min={new Date().toLocaleDateString('en-CA')}
+                min={today}
                 onChange={updateForm}
                 required
               />
@@ -962,26 +874,12 @@ function PersonalTrainingPage({ credentials }) {
 
             <div className="pt-field">
               <label htmlFor="pt-start">Start Time *</label>
-              <input
-                id="pt-start"
-                type="time"
-                name="startTime"
-                value={form.startTime}
-                onChange={updateForm}
-                required
-              />
+              <input id="pt-start" type="time" name="startTime" value={form.startTime} onChange={updateForm} required />
             </div>
 
             <div className="pt-field">
               <label htmlFor="pt-end">End Time *</label>
-              <input
-                id="pt-end"
-                type="time"
-                name="endTime"
-                value={form.endTime}
-                onChange={updateForm}
-                required
-              />
+              <input id="pt-end" type="time" name="endTime" value={form.endTime} onChange={updateForm} required />
             </div>
 
             <div className="pt-field">
@@ -998,14 +896,8 @@ function PersonalTrainingPage({ credentials }) {
           </div>
 
           <div className="pt-form-footer">
-            <span className="pt-form-hint">
-              * Required fields. Client must have an active PT membership.
-            </span>
-            <button
-              className="pt-primary-button"
-              type="submit"
-              disabled={saving}
-            >
+            <span className="pt-form-hint">* Required fields. Client must have an active PT membership.</span>
+            <button className="pt-primary-button" type="submit" disabled={saving}>
               {saving ? 'Creating booking...' : '+ Create Booking'}
             </button>
           </div>
@@ -1022,12 +914,7 @@ function PersonalTrainingPage({ credentials }) {
             </div>
           </div>
 
-          <button
-            type="button"
-            className="pt-refresh-button"
-            onClick={() => loadData()}
-            disabled={loading}
-          >
+          <button type="button" className="pt-refresh-button" onClick={() => loadData()} disabled={loading}>
             {loading ? 'Loading...' : '↻ Refresh'}
           </button>
         </div>
@@ -1041,9 +928,7 @@ function PersonalTrainingPage({ credentials }) {
               onClick={() => setFilter(item.value)}
             >
               {item.label}
-              {item.value === 'ALL' && (
-                <span className="pt-count">({bookings.length})</span>
-              )}
+              {item.value === 'ALL' && <span className="pt-count">({bookings.length})</span>}
             </button>
           ))}
         </div>
@@ -1078,61 +963,46 @@ function PersonalTrainingPage({ credentials }) {
                 {filteredBookings.map((booking) => (
                   <tr key={booking.id}>
                     <td>
-                      <span className="pt-person">
-                        {booking.clientName || '—'}
-                      </span>
+                      <span className="pt-person">{booking.clientName || '—'}</span>
                       <span className="pt-subtext">Client</span>
                     </td>
 
                     <td>
-                      <span className="pt-person">
-                        {booking.trainerName || '—'}
-                      </span>
+                      <span className="pt-person">{booking.trainerName || '—'}</span>
                       <span className="pt-subtext">Trainer</span>
                     </td>
 
                     <td>
                       {booking.startAt
-                        ? new Date(booking.startAt).toLocaleDateString(
-                            'en-IN',
-                            {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric',
-                              timeZone: 'Asia/Kolkata',
-                            }
-                          )
+                        ? new Date(booking.startAt).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            timeZone: 'Asia/Kolkata',
+                          })
                         : '—'}
                     </td>
 
                     <td>
                       {booking.startAt
-                        ? new Date(booking.startAt).toLocaleTimeString(
-                            'en-IN',
-                            {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              timeZone: 'Asia/Kolkata',
-                            }
-                          )
+                        ? new Date(booking.startAt).toLocaleTimeString('en-IN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            timeZone: 'Asia/Kolkata',
+                          })
                         : '—'}
                       {' – '}
                       {booking.endAt
-                        ? new Date(booking.endAt).toLocaleTimeString(
-                            'en-IN',
-                            {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              timeZone: 'Asia/Kolkata',
-                            }
-                          )
+                        ? new Date(booking.endAt).toLocaleTimeString('en-IN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            timeZone: 'Asia/Kolkata',
+                          })
                         : '—'}
                     </td>
 
                     <td>
-                      <span
-                        className={`pt-status ${(booking.status || '').toLowerCase()}`}
-                      >
+                      <span className={`pt-status ${(booking.status || '').toLowerCase()}`}>
                         {booking.status?.replace('_', ' ') || 'UNKNOWN'}
                       </span>
                     </td>
@@ -1144,45 +1014,31 @@ function PersonalTrainingPage({ credentials }) {
                             type="button"
                             className="pt-action"
                             disabled={!!actionLoading}
-                            onClick={() =>
-                              handleAction(booking.id, 'complete')
-                            }
+                            onClick={() => handleAction(booking.id, 'complete')}
                           >
-                            {actionLoading === `${booking.id}-complete`
-                              ? '...'
-                              : 'Complete'}
+                            {actionLoading === `${booking.id}-complete` ? '...' : 'Complete'}
                           </button>
 
                           <button
                             type="button"
                             className="pt-action"
                             disabled={!!actionLoading}
-                            onClick={() =>
-                              handleAction(booking.id, 'no-show')
-                            }
+                            onClick={() => handleAction(booking.id, 'no-show')}
                           >
-                            {actionLoading === `${booking.id}-no-show`
-                              ? '...'
-                              : 'No-show'}
+                            {actionLoading === `${booking.id}-no-show` ? '...' : 'No-show'}
                           </button>
 
                           <button
                             type="button"
                             className="pt-action danger"
                             disabled={!!actionLoading}
-                            onClick={() =>
-                              handleAction(booking.id, 'cancel')
-                            }
+                            onClick={() => handleAction(booking.id, 'cancel')}
                           >
-                            {actionLoading === `${booking.id}-cancel`
-                              ? '...'
-                              : 'Cancel'}
+                            {actionLoading === `${booking.id}-cancel` ? '...' : 'Cancel'}
                           </button>
                         </div>
                       ) : (
-                        <span className="pt-subtext">
-                          No actions available
-                        </span>
+                        <span className="pt-subtext">No actions available</span>
                       )}
                     </td>
                   </tr>
