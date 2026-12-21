@@ -43,17 +43,13 @@ function MembershipsPage({ credentials }) {
   const [clients, setClients] = useState([])
   const [plans, setPlans] = useState([])
   const [memberships, setMemberships] = useState([])
-
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-
   const [activeTab, setActiveTab] = useState('MEMBERSHIPS')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [search, setSearch] = useState('')
-
   const [showAssignForm, setShowAssignForm] = useState(false)
   const [showPlanForm, setShowPlanForm] = useState(false)
   const [editingPlanId, setEditingPlanId] = useState(null)
@@ -219,21 +215,72 @@ function MembershipsPage({ credentials }) {
     CANCELLED: memberships.filter((item) => item.status === 'CANCELLED').length,
   }
 
+  const totalCollected = memberships.reduce(
+    (total, item) => total + Number(item.paidAmount || 0),
+    0,
+  )
+
+  const totalDue = memberships.reduce(
+    (total, item) => total + Number(item.remainingAmount || 0),
+    0,
+  )
+
+  const activePlans = plans.filter((plan) => plan.active).length
+
   return (
     <section className="memberships-page">
-      <div className="clients-toolbar">
+      <div className="membership-page-header">
         <div>
+          <span className="membership-eyebrow">SUBSCRIPTIONS & PLANS</span>
           <h2>Membership Management</h2>
-          <p>Manage membership plans and client subscriptions.</p>
+          <p>Manage client subscriptions, plans, payments and renewals.</p>
         </div>
 
-        <button className="add-client-button" onClick={openAssignForm}>
-          + Assign Membership
+        <button className="membership-primary-button" onClick={openAssignForm}>
+          <span>＋</span> Assign Membership
         </button>
       </div>
 
       {error && <div className="clients-error">{error}</div>}
       {success && <div className="clients-success">{success}</div>}
+
+      <div className="membership-stats-grid">
+        <div className="membership-stat-card">
+          <div className="membership-stat-icon purple">♙</div>
+          <div>
+            <span>Total Memberships</span>
+            <strong>{memberships.length}</strong>
+            <small>All subscription records</small>
+          </div>
+        </div>
+
+        <div className="membership-stat-card">
+          <div className="membership-stat-icon green">✓</div>
+          <div>
+            <span>Active Memberships</span>
+            <strong>{statusCounts.ACTIVE}</strong>
+            <small>Currently active plans</small>
+          </div>
+        </div>
+
+        <div className="membership-stat-card">
+          <div className="membership-stat-icon orange">₹</div>
+          <div>
+            <span>Amount Collected</span>
+            <strong>{formatCurrency(totalCollected)}</strong>
+            <small>Total recorded payments</small>
+          </div>
+        </div>
+
+        <div className="membership-stat-card">
+          <div className="membership-stat-icon red">◷</div>
+          <div>
+            <span>Outstanding Balance</span>
+            <strong>{formatCurrency(totalDue)}</strong>
+            <small>Remaining membership fees</small>
+          </div>
+        </div>
+      </div>
 
       <div className="membership-tabs">
         <button
@@ -241,6 +288,7 @@ function MembershipsPage({ credentials }) {
           onClick={() => setActiveTab('MEMBERSHIPS')}
         >
           Client Memberships
+          <span>{memberships.length}</span>
         </button>
 
         <button
@@ -248,22 +296,30 @@ function MembershipsPage({ credentials }) {
           onClick={() => setActiveTab('PLANS')}
         >
           Membership Plans
+          <span>{plans.length}</span>
         </button>
       </div>
 
       {activeTab === 'MEMBERSHIPS' ? (
         <>
-          <div className="clients-search">
-            <input
-              type="search"
-              placeholder="Search by client or plan name..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <span>{filteredMemberships.length} memberships</span>
+          <div className="membership-content-toolbar">
+            <div>
+              <h3>Client Subscriptions</h3>
+              <p>Track membership periods, payments and status.</p>
+            </div>
+
+            <div className="membership-search">
+              <span>⌕</span>
+              <input
+                type="search"
+                placeholder="Search client or plan..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
           </div>
 
-          <div className="client-status-filters">
+          <div className="membership-filter-row">
             {['ALL', 'PENDING', 'ACTIVE', 'EXPIRED', 'CANCELLED'].map((status) => (
               <button
                 key={status}
@@ -273,25 +329,27 @@ function MembershipsPage({ credentials }) {
                 {status === 'ALL'
                   ? 'All'
                   : status.charAt(0) + status.slice(1).toLowerCase()}
-                {' '}({statusCounts[status]})
+                <span>{statusCounts[status]}</span>
               </button>
             ))}
           </div>
 
-          <div className="panel clients-table-panel">
+          <div className="membership-data-panel">
             {loading ? (
               <div className="clients-message">Loading memberships...</div>
             ) : filteredMemberships.length === 0 ? (
-              <div className="clients-message">
-                No memberships found.
+              <div className="membership-empty-state">
+                <span>♙</span>
+                <strong>No memberships found</strong>
+                <p>Try changing your search or status filter.</p>
               </div>
             ) : (
               <div className="clients-table-wrapper">
-                <table className="clients-table membership-table">
+                <table className="clients-table membership-table membership-modern-table">
                   <thead>
                     <tr>
                       <th>Client</th>
-                      <th>Plan</th>
+                      <th>Membership Plan</th>
                       <th>Start Date</th>
                       <th>End Date</th>
                       <th>Total Fee</th>
@@ -304,20 +362,29 @@ function MembershipsPage({ credentials }) {
                   <tbody>
                     {filteredMemberships.map((membership) => (
                       <tr key={membership.id}>
-                        <td>{membership.clientName}</td>
-                        <td>{membership.planName}</td>
+                        <td>
+                          <strong className="membership-client-name">
+                            {membership.clientName || '—'}
+                          </strong>
+                        </td>
+                        <td>{membership.planName || '—'}</td>
                         <td>{formatDate(membership.startDate)}</td>
                         <td>{formatDate(membership.endDate)}</td>
-                        <td>{formatCurrency(membership.totalAmount)}</td>
-                        <td>{formatCurrency(membership.paidAmount)}</td>
-                        <td className={Number(membership.remainingAmount) > 0
-                          ? 'membership-balance-due'
-                          : 'membership-balance-paid'}
-                        >
+                        <td className="membership-money">
+                          {formatCurrency(membership.totalAmount)}
+                        </td>
+                        <td className="membership-paid">
+                          {formatCurrency(membership.paidAmount)}
+                        </td>
+                        <td className={
+                          Number(membership.remainingAmount) > 0
+                            ? 'membership-balance-due'
+                            : 'membership-balance-paid'
+                        }>
                           {formatCurrency(membership.remainingAmount)}
                         </td>
                         <td>
-                          <span className={`status-badge ${membership.status.toLowerCase()}`}>
+                          <span className={`membership-status-pill ${String(membership.status || '').toLowerCase()}`}>
                             {membership.status}
                           </span>
                         </td>
@@ -331,25 +398,29 @@ function MembershipsPage({ credentials }) {
         </>
       ) : (
         <>
-          <div className="membership-plans-toolbar">
+          <div className="membership-content-toolbar">
             <div>
-              <h3>Available Plans</h3>
-              <p>Create and manage your studio membership plans.</p>
+              <h3>Available Membership Plans</h3>
+              <p>{activePlans} active plans available for assignment.</p>
             </div>
 
-            <button className="add-client-button" onClick={openAddPlanForm}>
-              + Add Plan
+            <button className="membership-primary-button" onClick={openAddPlanForm}>
+              <span>＋</span> Add Plan
             </button>
           </div>
 
-          <div className="panel clients-table-panel">
+          <div className="membership-data-panel">
             {loading ? (
               <div className="clients-message">Loading plans...</div>
             ) : plans.length === 0 ? (
-              <div className="clients-message">No membership plans created yet.</div>
+              <div className="membership-empty-state">
+                <span>▤</span>
+                <strong>No membership plans yet</strong>
+                <p>Create your first plan to start assigning memberships.</p>
+              </div>
             ) : (
               <div className="clients-table-wrapper">
-                <table className="clients-table">
+                <table className="clients-table membership-modern-table">
                   <thead>
                     <tr>
                       <th>Plan Name</th>
@@ -364,18 +435,31 @@ function MembershipsPage({ credentials }) {
                   <tbody>
                     {plans.map((plan) => (
                       <tr key={plan.id}>
-                        <td>{plan.name}</td>
-                        <td>{plan.category.replaceAll('_', ' ')}</td>
-                        <td>{plan.durationDays} days</td>
-                        <td>{formatCurrency(plan.price)}</td>
                         <td>
-                          <span className={`status-badge ${plan.active ? 'active' : 'inactive'}`}>
+                          <strong className="membership-client-name">{plan.name}</strong>
+                          {plan.description && (
+                            <small className="membership-plan-description">
+                              {plan.description}
+                            </small>
+                          )}
+                        </td>
+                        <td>
+                          <span className="membership-category-label">
+                            {plan.category.replaceAll('_', ' ')}
+                          </span>
+                        </td>
+                        <td>{plan.durationDays} days</td>
+                        <td className="membership-money">
+                          {formatCurrency(plan.price)}
+                        </td>
+                        <td>
+                          <span className={`membership-status-pill ${plan.active ? 'active' : 'inactive'}`}>
                             {plan.active ? 'Active' : 'Inactive'}
                           </span>
                         </td>
                         <td>
                           <button
-                            className="edit-client-button"
+                            className="membership-edit-button"
                             onClick={() => openEditPlanForm(plan)}
                           >
                             Edit
@@ -393,13 +477,13 @@ function MembershipsPage({ credentials }) {
 
       {showAssignForm && (
         <div className="client-modal-overlay">
-          <form className="client-form membership-form" onSubmit={handleAssignMembership}>
+          <form className="client-form membership-modern-form" onSubmit={handleAssignMembership}>
             <div className="client-form-header">
               <div>
+                <span className="membership-eyebrow">NEW SUBSCRIPTION</span>
                 <h2>Assign Membership</h2>
-                <p>Select a client, plan, and start date.</p>
+                <p>Select a client, plan and membership start date.</p>
               </div>
-
               <button
                 type="button"
                 className="close-client-form"
@@ -474,11 +558,14 @@ function MembershipsPage({ credentials }) {
               >
                 Cancel
               </button>
-
               <button
                 type="submit"
-                className="add-client-button"
-                disabled={saving || clients.length === 0 || plans.filter((plan) => plan.active).length === 0}
+                className="membership-primary-button"
+                disabled={
+                  saving ||
+                  clients.length === 0 ||
+                  plans.filter((plan) => plan.active).length === 0
+                }
               >
                 {saving ? 'Assigning...' : 'Assign Membership'}
               </button>
@@ -489,13 +576,13 @@ function MembershipsPage({ credentials }) {
 
       {showPlanForm && (
         <div className="client-modal-overlay">
-          <form className="client-form membership-form" onSubmit={handleSavePlan}>
+          <form className="client-form membership-modern-form" onSubmit={handleSavePlan}>
             <div className="client-form-header">
               <div>
+                <span className="membership-eyebrow">PLAN CONFIGURATION</span>
                 <h2>{editingPlanId ? 'Edit Membership Plan' : 'Create Membership Plan'}</h2>
-                <p>Enter the plan details below.</p>
+                <p>Set the details, duration and price for this plan.</p>
               </div>
-
               <button
                 type="button"
                 className="close-client-form"
@@ -604,10 +691,9 @@ function MembershipsPage({ credentials }) {
               >
                 Cancel
               </button>
-
               <button
                 type="submit"
-                className="add-client-button"
+                className="membership-primary-button"
                 disabled={saving}
               >
                 {saving
