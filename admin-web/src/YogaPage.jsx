@@ -11,6 +11,7 @@ import {
   completeYogaSession,
   getYogaBookings,
   cancelYogaBooking,
+  getStaff,
 } from './services/api'
 
 function getToday() {
@@ -54,6 +55,9 @@ function YogaPage({ credentials }) {
   const [batches, setBatches] = useState([])
   const [sessions, setSessions] = useState([])
   const [bookings, setBookings] = useState([])
+  const [staff, setStaff] = useState([])
+  const [staffLoading, setStaffLoading] = useState(true)
+  const [staffError, setStaffError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -96,8 +100,26 @@ function YogaPage({ credentials }) {
     }
   }
 
+  async function loadStaff() {
+    setStaffLoading(true)
+    setStaffError('')
+
+    try {
+      const data = await getStaff(credentials)
+      setStaff(Array.isArray(data) ? data : [])
+    } catch (err) {
+      setStaff([])
+      setStaffError(
+        'Staff list is available to the OWNER account only. You can still manage existing batches.'
+      )
+    } finally {
+      setStaffLoading(false)
+    }
+  }
+
   useEffect(() => {
     loadData()
+    loadStaff()
   }, [credentials])
 
   function updateBatchField(event) {
@@ -116,7 +138,7 @@ function YogaPage({ credentials }) {
 
     const batchData = {
       name: batchForm.name.trim(),
-      instructorId: batchForm.instructorId.trim() || null,
+      instructorId: batchForm.instructorId || null,
       startTime: batchForm.startTime,
       endTime: batchForm.endTime,
       capacity: Number(batchForm.capacity),
@@ -131,14 +153,7 @@ function YogaPage({ credentials }) {
         setMessage('Yoga batch created successfully.')
       }
 
-      setBatchForm({
-        name: '',
-        instructorId: '',
-        startTime: '07:00',
-        endTime: '08:00',
-        capacity: 20,
-      })
-      setEditingBatchId(null)
+      resetBatchForm()
       await loadData(false)
     } catch (err) {
       setError(err.message || 'Unable to save yoga batch.')
@@ -247,6 +262,19 @@ function YogaPage({ credentials }) {
     }
   }
 
+  const activeStaff = staff.filter(
+    (member) => String(member.status || '').toUpperCase() === 'ACTIVE'
+  )
+
+  const selectedBatch = batches.find(
+    (batch) => batch.id === editingBatchId
+  )
+
+  const selectedInstructorMissing = (
+    batchForm.instructorId &&
+    !activeStaff.some((member) => member.id === batchForm.instructorId)
+  )
+
   const activeBatches = batches.filter((batch) => batch.active).length
   const scheduledSessions = sessions.filter(
     (session) => session.status === 'SCHEDULED'
@@ -319,7 +347,10 @@ function YogaPage({ credentials }) {
         <button
           type="button"
           className="yoga-refresh-button"
-          onClick={() => loadData()}
+          onClick={() => {
+            loadData()
+            loadStaff()
+          }}
           disabled={loading}
         >
           <span className="yoga-refresh-icon">↻</span>
@@ -414,13 +445,39 @@ function YogaPage({ credentials }) {
                     </label>
 
                     <label className="yoga-field">
-                      <span>Instructor ID <small>(optional)</small></span>
-                      <input
+                      <span>Instructor</span>
+                      <select
                         name="instructorId"
                         value={batchForm.instructorId}
                         onChange={updateBatchField}
-                        placeholder="Enter staff UUID"
-                      />
+                        disabled={staffLoading || activeStaff.length === 0}
+                      >
+                        <option value="">No instructor assigned</option>
+
+                        {selectedInstructorMissing && (
+                          <option value={batchForm.instructorId}>
+                            {selectedBatch?.instructorName || 'Previously assigned instructor'}
+                          </option>
+                        )}
+
+                        {activeStaff.map((member) => (
+                          <option key={member.id} value={member.id}>
+                            {member.fullName}
+                          </option>
+                        ))}
+                      </select>
+
+                      {staffLoading && (
+                        <small>Loading instructors...</small>
+                      )}
+
+                      {!staffLoading && staffError && (
+                        <small>{staffError}</small>
+                      )}
+
+                      {!staffLoading && !staffError && activeStaff.length === 0 && (
+                        <small>No active staff members found. Add staff first.</small>
+                      )}
                     </label>
 
                     <label className="yoga-field">
