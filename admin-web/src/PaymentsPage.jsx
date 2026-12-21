@@ -83,6 +83,19 @@ function PaymentsPage({ credentials }) {
       membership.status !== 'EXPIRED'
   )
 
+  // Search outstanding balances by client, plan or membership status.
+  const filteredPayableMemberships = payableMemberships.filter(
+    (membership) => {
+      const searchText = search.trim().toLowerCase()
+
+      return (
+        (membership.clientName || '').toLowerCase().includes(searchText) ||
+        (membership.planName || '').toLowerCase().includes(searchText) ||
+        (membership.status || '').toLowerCase().includes(searchText)
+      )
+    }
+  )
+
   const selectedMembership = payableMemberships.find(
     (membership) => membership.id === form.membershipId
   )
@@ -187,7 +200,7 @@ function PaymentsPage({ credentials }) {
   }
 
   const filteredPayments = payments.filter((payment) => {
-    const searchText = search.toLowerCase()
+    const searchText = search.trim().toLowerCase()
 
     const matchesSearch =
       (payment.clientName || '').toLowerCase().includes(searchText) ||
@@ -388,7 +401,7 @@ function PaymentsPage({ credentials }) {
             <p>Memberships that still have an unpaid amount</p>
           </div>
           <span className="payments-outstanding-count">
-            {payableMemberships.length} memberships
+            {filteredPayableMemberships.length} memberships
           </span>
         </div>
 
@@ -396,11 +409,21 @@ function PaymentsPage({ credentials }) {
           <div className="payments-empty-state">
             <p>Loading memberships...</p>
           </div>
-        ) : payableMemberships.length === 0 ? (
+        ) : filteredPayableMemberships.length === 0 ? (
           <div className="payments-empty-state">
-            <span className="payments-empty-icon">✓</span>
-            <strong>All caught up!</strong>
-            <p>There are no outstanding membership balances right now.</p>
+            <span className="payments-empty-icon">
+              {payableMemberships.length === 0 ? '✓' : '⌕'}
+            </span>
+            <strong>
+              {payableMemberships.length === 0
+                ? 'All caught up!'
+                : 'No matching outstanding balances'}
+            </strong>
+            <p>
+              {payableMemberships.length === 0
+                ? 'There are no outstanding membership balances right now.'
+                : 'No outstanding memberships match your current search.'}
+            </p>
           </div>
         ) : (
           <div className="payments-table-wrapper">
@@ -417,7 +440,7 @@ function PaymentsPage({ credentials }) {
                 </tr>
               </thead>
               <tbody>
-                {payableMemberships.map((membership) => (
+                {filteredPayableMemberships.map((membership) => (
                   <tr key={membership.id}>
                     <td>
                       <strong className="payments-client-name">
