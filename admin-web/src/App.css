@@ -8691,3 +8691,156 @@ button:focus-visible {
   }
 }
 
+
+/* =====================================
+   FITNESS FREAK - SIDEBAR REFINEMENT
+===================================== */
+
+.sidebar {
+  width: 258px;
+  min-width: 258px;
+  box-sizing: border-box;
+  padding: 24px 15px 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.brand-text h2 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.brand-text span {
+  display: block;
+  font-size: 9px;
+  line-height: 1.4;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+}
+
+/* Workspace information */
+.sidebar-workspace {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 13px 11px;
+  margin: 12px 0 19px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.workspace-indicator {
+  width: 9px;
+  height: 9px;
+  min-width: 9px;
+  border-radius: 50%;
+  background: #8e7aff;
+  box-shadow: 0 0 10px rgba(142, 122, 255, 0.55);
+}
+
+.sidebar-workspace > div:last-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sidebar-workspace strong {
+  display: block;
+  color: #f3f1ff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.sidebar-workspace span {
+  display: block;
+  color: #9998b5;
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* Navigation groups */
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.nav-group {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.nav-heading {
+  display: block;
+  padding: 0 11px;
+  margin: 13px 0 10px;
+  color: #8988a6;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.2px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  gap: 11px;
+  padding: 0 11px;
+  margin-bottom: 5px;
+  border-radius: 9px;
+}
+
+.nav-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .sidebar {
+    width: 275px;
+    min-width: 275px;
+  }
+}
+
