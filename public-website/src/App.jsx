@@ -6,19 +6,22 @@ const programs = [
   {
     number: '01',
     title: 'GYM & FITNESS',
-    description: 'Build strength, improve endurance and achieve your fitness goals with structured workouts.',
+    description:
+      'Build strength, improve endurance and achieve your fitness goals with structured workouts.',
     tag: 'STRENGTH TRAINING',
   },
   {
     number: '02',
     title: 'YOGA',
-    description: 'Find your balance with guided yoga sessions designed for your mind and body.',
+    description:
+      'Find your balance with guided yoga sessions designed for your mind and body.',
     tag: 'MIND & BODY',
   },
   {
     number: '03',
     title: 'PERSONAL TRAINING',
-    description: 'Get individual attention and a training plan built around your personal goals.',
+    description:
+      'Get individual attention and a training plan built around your personal goals.',
     tag: 'PERSONAL COACHING',
   },
 ]
@@ -47,21 +50,26 @@ function App() {
     setSubmitError('')
 
     try {
-      const response = await fetch('http://localhost:8081/api/leads/public', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          fullName: form.name.trim(),
-          phone: form.phone.trim(),
-          interestedIn: form.interest,
-          message: form.message.trim(),
-        }),
-      })
+      const response = await fetch(
+        'http://localhost:8081/api/leads/public',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            fullName: form.name.trim(),
+            phone: form.phone.trim(),
+            interestedIn: form.interest,
+            message: form.message.trim(),
+          }),
+        }
+      )
 
       if (!response.ok) {
-        throw new Error('Unable to submit your enquiry. Please try again.')
+        throw new Error(
+          'Unable to submit your enquiry. Please try again.'
+        )
       }
 
       setSubmitted(true)
@@ -98,7 +106,7 @@ function App() {
           aria-label="Toggle navigation"
           aria-expanded={menuOpen}
         >
-          {menuOpen ? '✕' : '☰'}
+          {menuOpen ? '×' : '☰'}
         </button>
 
         <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
@@ -181,7 +189,10 @@ function App() {
           <span>FITNESS FREAK</span>
         </section>
 
-        <section className="programs-section section-padding" id="programs">
+        <section
+          className="programs-section section-padding"
+          id="programs"
+        >
           <div className="section-heading">
             <div>
               <div className="eyebrow">
@@ -217,7 +228,9 @@ function App() {
           <div className="about-visual">
             <div className="about-frame">
               <span className="about-big-text">STRONG</span>
-              <span className="about-small-text">MIND. BODY. DISCIPLINE.</span>
+              <span className="about-small-text">
+                MIND. BODY. DISCIPLINE.
+              </span>
               <span className="about-number">FF / 01</span>
             </div>
           </div>
@@ -227,7 +240,11 @@ function App() {
               <span className="eyebrow-line"></span>
               WHY FITNESS FREAK
             </div>
-            <h2>YOUR GOALS.<br /><span>OUR COMMITMENT.</span></h2>
+            <h2>
+              YOUR GOALS.
+              <br />
+              <span>OUR COMMITMENT.</span>
+            </h2>
             <p>
               Every fitness journey is different. At Fitness Freak,
               we believe in consistent effort, the right guidance
@@ -253,20 +270,33 @@ function App() {
             <span className="eyebrow-line"></span>
             THE TIME IS NOW
           </div>
-          <h2>STOP WAITING.<br /><span>START BECOMING.</span></h2>
-          <p>Your stronger version is waiting. Take the first step today.</p>
+          <h2>
+            STOP WAITING.
+            <br />
+            <span>START BECOMING.</span>
+          </h2>
+          <p>
+            Your stronger version is waiting. Take the first step today.
+          </p>
           <a href="#contact" className="primary-button">
             JOIN FITNESS FREAK <span>↗</span>
           </a>
         </section>
 
-        <section className="contact-section section-padding" id="contact">
+        <section
+          className="contact-section section-padding"
+          id="contact"
+        >
           <div className="contact-info">
             <div className="eyebrow">
               <span className="eyebrow-line"></span>
               LET'S GET STARTED
             </div>
-            <h2>READY TO<br /><span>MAKE A CHANGE?</span></h2>
+            <h2>
+              READY TO
+              <br />
+              <span>MAKE A CHANGE?</span>
+            </h2>
             <p>
               Tell us what you're looking for.
               Our team can help you explore the right program.
@@ -287,8 +317,11 @@ function App() {
               type="text"
               placeholder="Enter your name"
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, name: e.target.value })
+              }
               required
+              maxLength={150}
             />
 
             <label htmlFor="phone">PHONE NUMBER</label>
@@ -297,7 +330,9 @@ function App() {
               type="tel"
               placeholder="Enter your phone number"
               value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, phone: e.target.value })
+              }
               pattern="[+]?[0-9]{10,15}"
               title="Enter a valid phone number with 10 to 15 digits."
               required
@@ -307,7 +342,9 @@ function App() {
             <select
               id="interest"
               value={form.interest}
-              onChange={(e) => setForm({ ...form, interest: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, interest: e.target.value })
+              }
             >
               <option>Gym & Fitness</option>
               <option>Yoga</option>
@@ -321,7 +358,10 @@ function App() {
               placeholder="Tell us about your fitness goals"
               rows="3"
               value={form.message}
-              onChange={(e) => setForm({ ...form, message: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, message: e.target.value })
+              }
+              maxLength={2000}
             />
 
             <button
@@ -356,8 +396,12 @@ function App() {
             <small>TRAIN HARD. LIVE STRONG.</small>
           </span>
         </a>
-        <p>© {new Date().getFullYear()} Fitness Freak. All rights reserved.</p>
-        <a href="#home" className="back-top">BACK TO TOP ↑</a>
+        <p>
+          &copy; {new Date().getFullYear()} Fitness Freak. All rights reserved.
+        </p>
+        <a href="#home" className="back-top">
+          BACK TO TOP ↑
+        </a>
       </footer>
     </div>
   )
