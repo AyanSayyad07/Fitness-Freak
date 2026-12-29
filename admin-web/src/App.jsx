@@ -1,5 +1,4 @@
-
-import { useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getDashboardSummary } from './services/api'
 import ClientsPage from './ClientsPage'
 import StaffPage from './StaffPage'
@@ -13,54 +12,84 @@ import ActivationPage from './ActivationPage'
 import NotificationsPage from './NotificationsPage'
 import DashboardPage from './DashboardPage'
 import LeadsPage from './LeadsPage'
+import {
+  ArrowRightIcon,
+  AttendanceIcon,
+  ClientsIcon,
+  CloseIcon,
+  DashboardIcon,
+  LeadsIcon,
+  LogoutIcon,
+  MembershipsIcon,
+  MenuIcon,
+  NotificationsIcon,
+  PaymentsIcon,
+  ReportsIcon,
+  SearchIcon,
+  StaffIcon,
+  TrainingIcon,
+  UserIcon,
+  YogaIcon,
+} from './components/Icons'
+import {
+  AlertBanner,
+  Drawer,
+  SearchInput,
+  StatusBadge,
+  ToastContainer,
+} from './components/UI'
 import './App.css'
 
 const navigationGroups = [
   {
-    heading: 'OVERVIEW',
+    heading: 'Overview',
     items: [
-      { name: 'Dashboard', icon: '▦', description: 'Studio overview and activity' },
+      { name: 'Dashboard', icon: DashboardIcon, description: 'Studio overview and activity' },
     ],
   },
   {
-    heading: 'MANAGEMENT',
+    heading: 'Management',
     items: [
-      { name: 'Clients', icon: '♙', description: 'Manage your studio clients' },
-      { name: 'Leads', icon: '◇', description: 'Manage enquiries and follow-ups' },
-      { name: 'Staff', icon: '♟', description: 'Manage your studio team' },
-      { name: 'Memberships', icon: '▤', description: 'Plans and memberships' },
+      { name: 'Clients', icon: ClientsIcon, description: 'Manage your studio clients' },
+      { name: 'Leads', icon: LeadsIcon, description: 'Manage enquiries and follow-ups' },
+      { name: 'Staff', icon: StaffIcon, description: 'Manage your studio team' },
+      { name: 'Memberships', icon: MembershipsIcon, description: 'Plans and memberships' },
     ],
   },
   {
-    heading: 'OPERATIONS',
+    heading: 'Operations',
     items: [
-      { name: 'Attendance', icon: '◷', description: 'Client check-ins and visits' },
-      { name: 'Yoga Classes', icon: '◉', description: 'Batches and yoga sessions' },
-      { name: 'Personal Training', icon: '◎', description: 'Personal training bookings' },
-      { name: 'Payments', icon: '₹', description: 'Payments and outstanding dues' },
+      { name: 'Attendance', icon: AttendanceIcon, description: 'Client check-ins and visits' },
+      { name: 'Yoga Classes', icon: YogaIcon, description: 'Batches and yoga sessions' },
+      { name: 'Personal Training', icon: TrainingIcon, description: 'Personal training bookings' },
+      { name: 'Payments', icon: PaymentsIcon, description: 'Payments and outstanding dues' },
     ],
   },
   {
-    heading: 'INSIGHTS',
+    heading: 'Insights',
     items: [
-      { name: 'Reports', icon: '▥', description: 'Studio performance and reports' },
-      { name: 'Notifications', icon: '♢', description: 'Announcements and messages' },
+      { name: 'Reports', icon: ReportsIcon, description: 'Studio performance and reports' },
+      { name: 'Notifications', icon: NotificationsIcon, description: 'Announcements and messages' },
     ],
   },
 ]
 
+const allNavItems = navigationGroups.flatMap((group) =>
+  group.items.map((item) => ({ ...item, group: group.heading }))
+)
+
 const pageDescriptions = {
-  Dashboard: 'Your studio at a glance',
-  Clients: 'Manage your registered clients',
-  Leads: 'Track enquiries and potential clients',
-  Staff: 'Manage your studio team',
-  Memberships: 'Manage plans and memberships',
-  Attendance: 'Track daily studio attendance',
-  'Yoga Classes': 'Manage yoga batches and sessions',
-  'Personal Training': 'Manage personal training sessions',
-  Payments: 'Track payments and outstanding balances',
-  Reports: 'Review your studio performance',
-  Notifications: 'Manage announcements and notifications',
+  Dashboard: 'Your studio performance and daily operations at a glance',
+  Clients: 'Manage registered members, profiles, and account status',
+  Leads: 'Track website enquiries, follow-ups, and staff assignments',
+  Staff: 'Manage your studio trainers, staff, and email invitations',
+  Memberships: 'Configure membership plans and track active subscriptions',
+  Attendance: 'Monitor live studio check-ins and attendance history',
+  'Yoga Classes': 'Manage yoga batches, scheduled sessions, and bookings',
+  'Personal Training': 'Schedule 1-on-1 training sessions and track completion',
+  Payments: 'Record collections, track dues, and authorize partial payments',
+  Reports: 'Analyze revenue, attendance, classes, and membership metrics',
+  Notifications: 'Send announcements and review delivery history',
 }
 
 function App() {
@@ -73,6 +102,46 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false)
+  const [quickQuery, setQuickQuery] = useState('')
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [toasts, setToasts] = useState([])
+
+  const quickSearchRef = useRef(null)
+
+  const addToast = useCallback((message, type = 'success', title = '') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    setToasts((prev) => [...prev, { id, message, type, title }])
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id))
+    }, 4200)
+  }, [])
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id))
+  }, [])
+
+  useEffect(() => {
+    if (!quickJumpOpen) return undefined
+    function handleOutside(event) {
+      if (quickSearchRef.current && !quickSearchRef.current.contains(event.target)) {
+        setQuickJumpOpen(false)
+      }
+    }
+    window.addEventListener('mousedown', handleOutside)
+    return () => window.removeEventListener('mousedown', handleOutside)
+  }, [quickJumpOpen])
+
+  const filteredNavItems = useMemo(() => {
+    const term = quickQuery.trim().toLowerCase()
+    if (!term) return allNavItems
+    return allNavItems.filter(
+      (item) =>
+        item.name.toLowerCase().includes(term) ||
+        item.description.toLowerCase().includes(term) ||
+        item.group.toLowerCase().includes(term)
+    )
+  }, [quickQuery])
 
   async function handleLogin(event) {
     event.preventDefault()
@@ -101,12 +170,16 @@ function App() {
     setPassword('')
     setActivePage('Dashboard')
     setSidebarOpen(false)
+    setProfileOpen(false)
+    setQuickJumpOpen(false)
     setError('')
   }
 
   function navigateTo(page) {
     setActivePage(page)
     setSidebarOpen(false)
+    setQuickJumpOpen(false)
+    setQuickQuery('')
   }
 
   if (isActivationPage) {
@@ -115,57 +188,66 @@ function App() {
 
   if (!credentials) {
     return (
-      <div className="login-page">
-        <div className="login-card">
-          <div className="login-brand-logo">F</div>
+      <div className="ff-auth-page">
+        <div className="ff-auth-card">
+          <div className="ff-auth-brand">
+            <div className="ff-brand-mark">FF</div>
+            <div className="ff-brand-copy">
+              <h2>FITNESS FREAK</h2>
+              <span>Studio Management</span>
+            </div>
+          </div>
 
-          <div className="login-brand-name">FITNESS FREAK</div>
-          <p className="login-subtitle">STUDIO MANAGEMENT SYSTEM</p>
-
-          <div className="login-divider" />
-
-          <h2>Welcome back</h2>
-          <p className="login-description">
-            Sign in to access your studio dashboard.
+          <h1>Welcome back</h1>
+          <p className="ff-auth-subtitle">
+            Sign in with your studio account to access members, classes, attendance, and billing.
           </p>
 
-          <form onSubmit={handleLogin}>
-            <label htmlFor="email">Email Address</label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="Enter your email"
-              autoComplete="username"
-              required
-            />
+          <form className="ff-auth-form" onSubmit={handleLogin}>
+            <div className="ff-field">
+              <label htmlFor="email">Email Address</label>
+              <input
+                id="email"
+                className="ff-input"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="name@fitnessfreak.com"
+                autoComplete="username"
+                required
+              />
+            </div>
 
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter your password"
-              autoComplete="current-password"
-              required
-            />
+            <div className="ff-field">
+              <label htmlFor="password">Password</label>
+              <input
+                id="password"
+                className="ff-input"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Enter your password"
+                autoComplete="current-password"
+                required
+              />
+            </div>
 
-            {error && <div className="login-error">{error}</div>}
+            {error && <AlertBanner type="error" message={error} />}
 
             <button
-              className="login-submit"
+              className="ff-btn ff-btn-primary"
               type="submit"
               disabled={loading}
+              style={{ width: '100%', minHeight: '44px', marginTop: '4px' }}
             >
               {loading ? 'Signing in...' : 'Sign In'}
-              {!loading && <span>→</span>}
+              {!loading && <ArrowRightIcon size={16} />}
             </button>
           </form>
 
-          <p className="login-footer">
-            <span>●</span> Authorized staff only
+          <p className="ff-auth-footer">
+            <span className="ff-auth-footer-dot" aria-hidden="true" />
+            Authorized studio staff and owners only
           </p>
         </div>
       </div>
@@ -174,174 +256,295 @@ function App() {
 
   const currentDescription =
     pageDescriptions[activePage] || 'Studio management workspace'
-
   const userInitial = credentials.email.charAt(0).toUpperCase()
 
   return (
-    <div className="app-layout">
-      {sidebarOpen && (
-        <button
-          className="sidebar-overlay"
-          aria-label="Close navigation"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+    <div className="ff-shell">
+      <button
+        type="button"
+        className={`ff-sidebar-backdrop ${sidebarOpen ? 'is-open' : ''}`}
+        aria-label="Close navigation"
+        onClick={() => setSidebarOpen(false)}
+      />
 
-      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-logo">F</div>
-
-          <div className="brand-text">
-            <h2>FITNESS FREAK</h2>
-            <span>STUDIO MANAGEMENT</span>
+      <aside className={`ff-sidebar ${sidebarOpen ? 'is-open' : ''}`} aria-label="Primary navigation">
+        <div className="ff-brand">
+          <div className="ff-brand-mark">FF</div>
+          <div className="ff-brand-copy">
+            <h2>Fitness Freak</h2>
+            <span>Studio CRM</span>
           </div>
-
           <button
-            className="sidebar-close"
+            type="button"
+            className="ff-icon-btn ff-sidebar-close"
             onClick={() => setSidebarOpen(false)}
             aria-label="Close sidebar"
           >
-            ×
+            <CloseIcon size={16} />
           </button>
         </div>
 
-        <div className="sidebar-workspace">
-          <div className="workspace-indicator" />
-          <div>
-            <strong>Studio Workspace</strong>
-            <span>Management Portal</span>
-          </div>
-        </div>
-
-        <nav className="navigation">
+        <nav className="ff-nav">
           {navigationGroups.map((group) => (
-            <div className="nav-group" key={group.heading}>
-              <div className="nav-heading">{group.heading}</div>
-
-              {group.items.map((item) => (
-                <button
-                  key={item.name}
-                  type="button"
-                  title={item.description}
-                  className={`nav-item ${
-                    activePage === item.name ? 'active' : ''
-                  }`}
-                  onClick={() => navigateTo(item.name)}
-                >
-                  <span className="nav-icon">{item.icon}</span>
-                  <span className="nav-label">{item.name}</span>
-
-                  {activePage === item.name && (
-                    <span className="nav-active-indicator" />
-                  )}
-                </button>
-              ))}
+            <div className="ff-nav-group" key={group.heading}>
+              <div className="ff-nav-heading">{group.heading}</div>
+              {group.items.map((item) => {
+                const Icon = item.icon
+                const isActive = activePage === item.name
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    title={item.description}
+                    className={`ff-nav-item ${isActive ? 'is-active' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => navigateTo(item.name)}
+                  >
+                    <span className="ff-nav-icon">
+                      <Icon size={17} />
+                    </span>
+                    <span className="ff-nav-label">{item.name}</span>
+                  </button>
+                )
+              })}
             </div>
           ))}
         </nav>
 
-        <div className="sidebar-bottom">
-          <div className="profile">
-            <div className="avatar">{userInitial}</div>
-
-            <div className="profile-details">
-              <strong title={credentials.email}>{credentials.email}</strong>
-              <span>Admin account</span>
+        <div className="ff-sidebar-footer">
+          <div className="ff-sidebar-studio-card">
+            <div className="ff-sidebar-studio-pill">
+              <span />
+              Workspace Active
             </div>
+            <strong>Fitness Freak Studio</strong>
+            <p>Gym, Yoga & Personal Training operations portal.</p>
           </div>
 
           <button
             type="button"
-            className="logout-button"
+            className="ff-logout-btn"
             onClick={handleLogout}
           >
-            <span>↪</span>
+            <LogoutIcon size={15} />
             Log Out
           </button>
         </div>
       </aside>
 
-      <main className="main-content">
-        <header className="topbar">
-          <div className="topbar-left">
+      <main className="ff-main">
+        <header className="ff-topbar">
+          <div className="ff-topbar-left">
             <button
-              className="menu-toggle"
+              type="button"
+              className="ff-icon-btn ff-menu-btn"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation"
             >
-              ☰
+              <MenuIcon size={18} />
             </button>
 
-            <div className="topbar-title">
-              <div className="breadcrumb">
+            <div className="ff-topbar-title-group">
+              <div className="ff-breadcrumb">
                 <span>Workspace</span>
-                <span className="breadcrumb-separator">/</span>
-                <strong>{activePage}</strong>
+                <span>/</span>
+                <span>{activePage}</span>
               </div>
-
               <h1>{activePage}</h1>
-              <p className="topbar-description">{currentDescription}</p>
+              <p className="ff-topbar-desc">{currentDescription}</p>
             </div>
           </div>
 
-          <div className="topbar-right">
-            <div className="topbar-user">
-              <div className="top-avatar">{userInitial}</div>
+          <div className="ff-topbar-right">
+            <div className="ff-topbar-search-wrap" ref={quickSearchRef}>
+              <button
+                type="button"
+                className="ff-icon-btn"
+                onClick={() => setQuickJumpOpen((prev) => !prev)}
+                aria-label="Quick navigation search"
+                title="Jump to page"
+              >
+                <SearchIcon size={17} />
+              </button>
 
-              <div className="topbar-user-details">
-                <strong>Admin</strong>
-                <span title={credentials.email}>{credentials.email}</span>
-              </div>
+              {quickJumpOpen && (
+                <div className="ff-topbar-search-popover">
+                  <SearchInput
+                    value={quickQuery}
+                    onChange={setQuickQuery}
+                    placeholder="Jump to module..."
+                    ariaLabel="Jump to module"
+                  />
+                  <div className="ff-topbar-search-list">
+                    {filteredNavItems.length === 0 ? (
+                      <div className="ff-chart-empty" style={{ padding: '16px 8px' }}>
+                        No matching pages.
+                      </div>
+                    ) : (
+                      filteredNavItems.map((item) => (
+                        <button
+                          key={item.name}
+                          type="button"
+                          className="ff-topbar-search-item"
+                          onClick={() => navigateTo(item.name)}
+                        >
+                          <span>{item.name}</span>
+                          <small>{item.group}</small>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
+
+            <button
+              type="button"
+              className="ff-icon-btn"
+              onClick={() => navigateTo('Notifications')}
+              aria-label="Open notifications"
+              title="Notifications"
+            >
+              <NotificationsIcon size={17} />
+            </button>
+
+            <button
+              type="button"
+              className="ff-user-chip"
+              onClick={() => setProfileOpen(true)}
+              aria-label="Open account details"
+            >
+              <span className="ff-user-avatar">{userInitial}</span>
+              <span className="ff-user-meta">
+                <strong>Studio Account</strong>
+                <span title={credentials.email}>{credentials.email}</span>
+              </span>
+            </button>
           </div>
         </header>
 
-        <div className="page-content">
-          {activePage === 'Dashboard' ? (
+        <div className="ff-content" key={activePage}>
+          {activePage === 'Dashboard' && (
             <DashboardPage
               credentials={credentials}
               onNavigate={navigateTo}
             />
-          ) : activePage === 'Clients' ? (
-            <ClientsPage credentials={credentials} />
-          ) : activePage === 'Leads' ? (
-            <LeadsPage credentials={credentials} />
-          ) : activePage === 'Staff' ? (
-            <StaffPage credentials={credentials} />
-          ) : activePage === 'Memberships' ? (
-            <MembershipsPage credentials={credentials} />
-          ) : activePage === 'Payments' ? (
-            <PaymentsPage credentials={credentials} />
-          ) : activePage === 'Attendance' ? (
-            <AttendancePage credentials={credentials} />
-          ) : activePage === 'Yoga Classes' ? (
-            <YogaPage credentials={credentials} />
-          ) : activePage === 'Personal Training' ? (
-            <PersonalTrainingPage credentials={credentials} />
-          ) : activePage === 'Reports' ? (
+          )}
+          {activePage === 'Clients' && (
+            <ClientsPage credentials={credentials} onToast={addToast} />
+          )}
+          {activePage === 'Leads' && (
+            <LeadsPage credentials={credentials} onToast={addToast} />
+          )}
+          {activePage === 'Staff' && (
+            <StaffPage credentials={credentials} onToast={addToast} />
+          )}
+          {activePage === 'Memberships' && (
+            <MembershipsPage credentials={credentials} onToast={addToast} />
+          )}
+          {activePage === 'Payments' && (
+            <PaymentsPage credentials={credentials} onToast={addToast} />
+          )}
+          {activePage === 'Attendance' && (
+            <AttendancePage credentials={credentials} onToast={addToast} />
+          )}
+          {activePage === 'Yoga Classes' && (
+            <YogaPage credentials={credentials} onToast={addToast} />
+          )}
+          {activePage === 'Personal Training' && (
+            <PersonalTrainingPage credentials={credentials} onToast={addToast} />
+          )}
+          {activePage === 'Reports' && (
             <ReportsPage credentials={credentials} />
-          ) : activePage === 'Notifications' ? (
-            <NotificationsPage credentials={credentials} />
-          ) : (
-            <section className="panel page-placeholder">
-              <div className="empty-icon">F</div>
-              <h3>{activePage}</h3>
-              <p>
-                This module will be developed and connected to the backend
-                in the next steps.
-              </p>
-              <button onClick={() => navigateTo('Dashboard')}>
-                Back to Dashboard
-              </button>
-            </section>
+          )}
+          {activePage === 'Notifications' && (
+            <NotificationsPage credentials={credentials} onToast={addToast} />
           )}
         </div>
 
-        <footer className="footer">
+        <footer className="ff-footer">
           <span>© 2026 Fitness Freak. All rights reserved.</span>
-          <span>Studio Management System</span>
+          <span>Gym & Yoga Studio Management CRM</span>
         </footer>
       </main>
+
+      <Drawer
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        eyebrow="ACCOUNT & WORKSPACE"
+        title="Studio Profile"
+        subtitle="Signed-in session and workspace navigation"
+        footer={
+          <button
+            type="button"
+            className="ff-btn ff-btn-danger-outline"
+            onClick={handleLogout}
+          >
+            <LogoutIcon size={15} />
+            Log Out
+          </button>
+        }
+      >
+        <div className="ff-list-row" style={{ padding: '4px 0 16px' }}>
+          <div className="ff-avatar-badge" style={{ width: '48px', height: '48px', fontSize: '18px' }}>
+            {userInitial}
+          </div>
+          <div className="ff-list-main">
+            <strong>{credentials.email}</strong>
+            <span>Authenticated Studio Session</span>
+          </div>
+          <StatusBadge status="ACTIVE" label="Signed In" />
+        </div>
+
+        <div className="ff-detail-grid">
+          <div className="ff-detail-item span-full">
+            <span>Signed-in Email</span>
+            <strong>{credentials.email}</strong>
+          </div>
+          <div className="ff-detail-item">
+            <span>Current View</span>
+            <strong>{activePage}</strong>
+          </div>
+          <div className="ff-detail-item">
+            <span>Authentication</span>
+            <strong>HTTP Basic (Session)</strong>
+          </div>
+        </div>
+
+        <div className="ff-card" style={{ boxShadow: 'none' }}>
+          <div className="ff-card-header" style={{ padding: '14px 16px' }}>
+            <div className="ff-card-heading">
+              <h3>Quick Module Switch</h3>
+              <p>Jump directly to any workspace section</p>
+            </div>
+          </div>
+          <div className="ff-card-body" style={{ padding: '12px 16px' }}>
+            <div className="ff-quick-grid">
+              {allNavItems.slice(0, 6).map((item) => {
+                const Icon = item.icon
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    className="ff-quick-btn"
+                    onClick={() => {
+                      setProfileOpen(false)
+                      navigateTo(item.name)
+                    }}
+                  >
+                    <span className="ff-stat-icon tone-blue" style={{ width: '30px', height: '30px' }}>
+                      <Icon size={15} />
+                    </span>
+                    <strong>{item.name}</strong>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      </Drawer>
+
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
   )
 }

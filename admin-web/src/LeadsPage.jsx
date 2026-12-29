@@ -5,8 +5,31 @@ import {
   updateLeadStatus,
   assignLeadToStaff,
 } from './services/api'
+import {
+  CheckCircleIcon,
+  EyeIcon,
+  LeadsIcon,
+  PhoneIcon,
+  RefreshIcon,
+} from './components/Icons'
+import {
+  AlertBanner,
+  Card,
+  Drawer,
+  EmptyState,
+  ErrorState,
+  FilterPills,
+  LoadingState,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  StatCard,
+  StatusBadge,
+} from './components/UI'
 
-function LeadsPage({ credentials }) {
+const PAGE_SIZE = 10
+
+function LeadsPage({ credentials, onToast }) {
   const [leads, setLeads] = useState([])
   const [staff, setStaff] = useState([])
   const [canAssign, setCanAssign] = useState(false)
@@ -15,9 +38,11 @@ function LeadsPage({ credentials }) {
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('ALL')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [updatingId, setUpdatingId] = useState(null)
   const [assigningId, setAssigningId] = useState(null)
   const [updateError, setUpdateError] = useState('')
+  const [selectedLead, setSelectedLead] = useState(null)
 
   async function loadLeads() {
     setLoading(true)
@@ -36,7 +61,6 @@ function LeadsPage({ credentials }) {
   async function loadAssignableStaff() {
     try {
       const data = await getStaff(credentials)
-
       const activeStaff = Array.isArray(data)
         ? data.filter((member) => member.status === 'ACTIVE')
         : []
@@ -60,17 +84,14 @@ function LeadsPage({ credentials }) {
     setUpdateError('')
 
     try {
-      const updatedLead = await updateLeadStatus(
-        leadId,
-        status,
-        credentials
-      )
-
+      const updatedLead = await updateLeadStatus(leadId, status, credentials)
       setLeads((current) =>
-        current.map((lead) =>
-          lead.id === leadId ? updatedLead : lead
-        )
+        current.map((lead) => (lead.id === leadId ? updatedLead : lead))
       )
+      if (selectedLead?.id === leadId) {
+        setSelectedLead(updatedLead)
+      }
+      onToast?.('Lead status updated.', 'success')
     } catch (err) {
       setUpdateError(err.message || 'Unable to update lead status.')
     } finally {
@@ -85,17 +106,14 @@ function LeadsPage({ credentials }) {
     setUpdateError('')
 
     try {
-      const updatedLead = await assignLeadToStaff(
-        leadId,
-        staffId,
-        credentials
-      )
-
+      const updatedLead = await assignLeadToStaff(leadId, staffId, credentials)
       setLeads((current) =>
-        current.map((lead) =>
-          lead.id === leadId ? updatedLead : lead
-        )
+        current.map((lead) => (lead.id === leadId ? updatedLead : lead))
       )
+      if (selectedLead?.id === leadId) {
+        setSelectedLead(updatedLead)
+      }
+      onToast?.('Lead assigned to staff member.', 'success')
     } catch (err) {
       setUpdateError(err.message || 'Unable to assign this lead.')
     } finally {
@@ -103,26 +121,41 @@ function LeadsPage({ credentials }) {
     }
   }
 
-  const counts = useMemo(() => ({
-    total: leads.length,
-    new: leads.filter((lead) => lead.status === 'NEW').length,
-    contacted: leads.filter((lead) => lead.status === 'CONTACTED').length,
-    converted: leads.filter((lead) => lead.status === 'CONVERTED').length,
-  }), [leads])
+  const counts = useMemo(
+    () => ({
+      total: leads.length,
+      new: leads.filter((lead) => lead.status === 'NEW').length,
+      contacted: leads.filter((lead) => lead.status === 'CONTACTED').length,
+      followUp: leads.filter((lead) => lead.status === 'FOLLOW_UP').length,
+      converted: leads.filter((lead) => lead.status === 'CONVERTED').length,
+      lost: leads.filter((lead) => lead.status === 'LOST').length,
+    }),
+    [leads]
+  )
 
-  const filteredLeads = leads.filter((lead) => {
-    const matchesStatus =
-      filter === 'ALL' || lead.status === filter
-
+  const filteredLeads = useMemo(() => {
     const term = search.trim().toLowerCase()
-    const matchesSearch =
-      !term ||
-      lead.fullName?.toLowerCase().includes(term) ||
-      lead.phone?.toLowerCase().includes(term) ||
-      lead.interestedIn?.toLowerCase().includes(term)
+    return leads.filter((lead) => {
+      const matchesStatus = filter === 'ALL' || lead.status === filter
+      const matchesSearch =
+        !term ||
+        lead.fullName?.toLowerCase().includes(term) ||
+        lead.phone?.toLowerCase().includes(term) ||
+        lead.email?.toLowerCase().includes(term) ||
+        lead.interestedIn?.toLowerCase().includes(term)
 
-    return matchesStatus && matchesSearch
-  })
+      return matchesStatus && matchesSearch
+    })
+  }, [leads, filter, search])
+
+  useEffect(() => {
+    setPage(1)
+  }, [filter, search])
+
+  const paginatedLeads = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredLeads.slice(start, start + PAGE_SIZE)
+  }, [filteredLeads, page])
 
   function formatInterest(value) {
     if (!value) return 'Not specified'
@@ -130,203 +163,193 @@ function LeadsPage({ credentials }) {
   }
 
   return (
-    <div className="leads-page">
-      <div className="leads-heading">
-        <div>
-          <div className="leads-eyebrow">CUSTOMER RELATIONSHIP</div>
-          <h2>Website Enquiries</h2>
-          <p>Track, review and follow up with people interested in your studio.</p>
-        </div>
+    <div className="ff-page-stack">
+      <PageHeader
+        eyebrow="Customer Relationship"
+        title="Leads & Enquiries"
+        subtitle="Track, review, assign, and follow up with prospective studio members."
+        actions={
+          <button
+            type="button"
+            className="ff-btn ff-btn-secondary"
+            onClick={loadLeads}
+            disabled={loading}
+          >
+            <RefreshIcon size={15} />
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+        }
+      />
 
-        <button
-          className="leads-refresh"
-          onClick={loadLeads}
-          disabled={loading}
-        >
-          <span>↻</span> {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
-      </div>
+      <section className="ff-stats-grid">
+        <StatCard
+          featured
+          label="Total Enquiries"
+          value={counts.total}
+          description="All received enquiries"
+          icon={<LeadsIcon size={19} />}
+          badge={{ text: 'Pipeline' }}
+        />
+        <StatCard
+          label="New Leads"
+          value={counts.new}
+          description="Awaiting first contact"
+          icon={<LeadsIcon size={19} />}
+          tone="amber"
+          badge={{ text: 'Priority', tone: 'warning' }}
+        />
+        <StatCard
+          label="Contacted"
+          value={counts.contacted}
+          description="Follow-up started"
+          icon={<PhoneIcon size={18} />}
+          tone="blue"
+          badge={{ text: `${counts.followUp} follow-up`, tone: 'info' }}
+        />
+        <StatCard
+          label="Converted"
+          value={counts.converted}
+          description="Successfully converted"
+          icon={<CheckCircleIcon size={19} />}
+          tone="green"
+          badge={{ text: 'Won', tone: 'success' }}
+        />
+      </section>
 
-      <div className="leads-metrics">
-        <div className="leads-metric">
-          <div className="leads-metric-top">
-            <span>Total enquiries</span>
-            <div className="leads-metric-icon purple">♙</div>
-          </div>
-          <strong>{counts.total}</strong>
-          <small>All website enquiries</small>
-        </div>
-
-        <div className="leads-metric">
-          <div className="leads-metric-top">
-            <span>New leads</span>
-            <div className="leads-metric-icon orange">✦</div>
-          </div>
-          <strong>{counts.new}</strong>
-          <small>Awaiting first contact</small>
-        </div>
-
-        <div className="leads-metric">
-          <div className="leads-metric-top">
-            <span>Contacted</span>
-            <div className="leads-metric-icon blue">↗</div>
-          </div>
-          <strong>{counts.contacted}</strong>
-          <small>Follow-up started</small>
-        </div>
-
-        <div className="leads-metric">
-          <div className="leads-metric-top">
-            <span>Converted</span>
-            <div className="leads-metric-icon green">✓</div>
-          </div>
-          <strong>{counts.converted}</strong>
-          <small>Successfully converted</small>
-        </div>
-      </div>
-
-      <section className="leads-card">
-        <div className="leads-card-heading">
-          <div>
-            <h3>All enquiries</h3>
-            <p>Website submissions received by Fitness Freak</p>
-          </div>
-          <span className="leads-total-label">
-            {filteredLeads.length} records
-          </span>
-        </div>
-
+      <Card
+        title="All Enquiries"
+        subtitle={`Showing ${filteredLeads.length} of ${leads.length} enquiries · Status changes save automatically`}
+      >
         {updateError && (
-          <div className="leads-error">
-            <p>{updateError}</p>
+          <div style={{ marginBottom: '14px' }}>
+            <AlertBanner
+              type="error"
+              message={updateError}
+              onDismiss={() => setUpdateError('')}
+            />
           </div>
         )}
 
-        <div className="leads-toolbar">
-          <div className="leads-search">
-            <span>⌕</span>
-            <input
-              type="search"
-              placeholder="Search name, phone or interest..."
+        <div className="ff-toolbar">
+          <div className="ff-toolbar-left">
+            <SearchInput
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={setSearch}
+              placeholder="Search name, phone, email or interest..."
+            />
+            <FilterPills
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: 'ALL', label: 'All', count: counts.total },
+                { value: 'NEW', label: 'New', count: counts.new },
+                { value: 'CONTACTED', label: 'Contacted', count: counts.contacted },
+                { value: 'FOLLOW_UP', label: 'Follow up', count: counts.followUp },
+                { value: 'CONVERTED', label: 'Converted', count: counts.converted },
+                { value: 'LOST', label: 'Lost', count: counts.lost },
+              ]}
             />
           </div>
-
-          <select
-            className="leads-filter"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          >
-            <option value="ALL">All statuses</option>
-            <option value="NEW">New</option>
-            <option value="CONTACTED">Contacted</option>
-            <option value="FOLLOW_UP">Follow up</option>
-            <option value="CONVERTED">Converted</option>
-            <option value="LOST">Lost</option>
-          </select>
         </div>
 
         {loading ? (
-          <div className="leads-empty">
-            <div className="leads-empty-icon">↻</div>
-            <strong>Loading enquiries</strong>
-            <p>Please wait while we fetch your leads.</p>
-          </div>
+          <LoadingState message="Loading enquiries..." rows={5} />
         ) : error ? (
-          <div className="leads-error">
-            <strong>Couldn't load enquiries</strong>
-            <p>{error}</p>
-            <button onClick={loadLeads}>Try again</button>
-          </div>
+          <ErrorState
+            title="Couldn't load enquiries"
+            message={error}
+            onRetry={loadLeads}
+          />
         ) : filteredLeads.length === 0 ? (
-          <div className="leads-empty">
-            <div className="leads-empty-icon">♙</div>
-            <strong>No enquiries found</strong>
-            <p>Try changing your search or status filter.</p>
-          </div>
+          <EmptyState
+            icon={<LeadsIcon size={22} />}
+            title="No enquiries found"
+            description="Try changing your search or status filter."
+          />
         ) : (
-          <div className="leads-table-wrap">
-            <table className="leads-table">
-              <thead>
-                <tr>
-                  <th>CONTACT</th>
-                  <th>INTEREST</th>
-                  <th>SOURCE</th>
-                  <th>MESSAGE</th>
-                  <th>STATUS</th>
-                  <th>UPDATE STATUS</th>
-                  <th>{canAssign ? 'ASSIGN STAFF' : 'ASSIGNED STAFF'}</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredLeads.map((lead) => (
-                  <tr key={lead.id}>
-                    <td>
-                      <div className="leads-contact">
-                        <div className="leads-avatar">
-                          {lead.fullName?.charAt(0).toUpperCase() || '?'}
+          <>
+            <div className="ff-table-wrap">
+              <table className="ff-table">
+                <thead>
+                  <tr>
+                    <th>Contact</th>
+                    <th>Interest</th>
+                    <th>Source</th>
+                    <th>Notes</th>
+                    <th>Status</th>
+                    <th>Update Status</th>
+                    <th>{canAssign ? 'Assign Staff' : 'Assigned Staff'}</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedLeads.map((lead) => (
+                    <tr key={lead.id}>
+                      <td>
+                        <div className="ff-cell-primary">
+                          <div className="ff-avatar-badge tone-purple">
+                            {lead.fullName?.charAt(0).toUpperCase() || '?'}
+                          </div>
+                          <div>
+                            <strong>{lead.fullName}</strong>
+                            <span className="ff-cell-sub">
+                              <a href={`tel:${lead.phone}`}>{lead.phone}</a>
+                              {lead.email ? ` · ${lead.email}` : ''}
+                            </span>
+                          </div>
                         </div>
-                        <div>
-                          <strong>{lead.fullName}</strong>
-                          <a href={`tel:${lead.phone}`}>{lead.phone}</a>
-                          {lead.email && <small>{lead.email}</small>}
+                      </td>
+
+                      <td>
+                        <StatusBadge
+                          status="NEW"
+                          label={formatInterest(lead.interestedIn)}
+                        />
+                      </td>
+
+                      <td>{lead.source || 'Website'}</td>
+
+                      <td>
+                        <div
+                          style={{
+                            maxWidth: '220px',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                          title={lead.notes || 'No message provided'}
+                        >
+                          {lead.notes || 'No message provided'}
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td>
-                      <span className="leads-interest">
-                        {formatInterest(lead.interestedIn)}
-                      </span>
-                    </td>
+                      <td>
+                        <StatusBadge status={lead.status || 'NEW'} />
+                      </td>
 
-                    <td>
-                      <span className="leads-source">
-                        {lead.source || 'Website'}
-                      </span>
-                    </td>
+                      <td>
+                        <select
+                          className="ff-select-compact"
+                          aria-label={`Update status for ${lead.fullName}`}
+                          value={lead.status}
+                          disabled={updatingId === lead.id}
+                          onChange={(event) =>
+                            handleStatusChange(lead.id, event.target.value)
+                          }
+                        >
+                          <option value="NEW">New</option>
+                          <option value="CONTACTED">Contacted</option>
+                          <option value="FOLLOW_UP">Follow up</option>
+                          <option value="CONVERTED">Converted</option>
+                          <option value="LOST">Lost</option>
+                        </select>
+                      </td>
 
-                    <td>
-                      <div className="leads-message">
-                        {lead.notes || 'No message provided'}
-                      </div>
-                    </td>
-
-                    <td>
-                      <span className={`leads-status ${(lead.status || 'NEW').toLowerCase()}`}>
-                        <span />
-                        {(lead.status || 'NEW').replaceAll('_', ' ')}
-                      </span>
-                    </td>
-
-                    <td>
-                      <select
-                        className="leads-status-select"
-                        value={lead.status}
-                        disabled={updatingId === lead.id}
-                        onChange={(event) =>
-                          handleStatusChange(lead.id, event.target.value)
-                        }
-                      >
-                        <option value="NEW">New</option>
-                        <option value="CONTACTED">Contacted</option>
-                        <option value="FOLLOW_UP">Follow up</option>
-                        <option value="CONVERTED">Converted</option>
-                        <option value="LOST">Lost</option>
-                      </select>
-
-                      {updatingId === lead.id && (
-                        <small className="leads-updating">Saving...</small>
-                      )}
-                    </td>
-
-                    <td>
-                      {canAssign ? (
-                        <>
+                      <td>
+                        {canAssign ? (
                           <select
-                            className="leads-status-select"
+                            className="ff-select-compact"
+                            aria-label={`Assign staff for ${lead.fullName}`}
                             value={lead.assignedStaffId || ''}
                             disabled={assigningId === lead.id}
                             onChange={(event) =>
@@ -340,29 +363,129 @@ function LeadsPage({ credentials }) {
                               </option>
                             ))}
                           </select>
+                        ) : (
+                          <span>{lead.assignedStaffName || 'Not assigned'}</span>
+                        )}
+                      </td>
 
-                          {assigningId === lead.id && (
-                            <small className="leads-updating">Assigning...</small>
-                          )}
-                        </>
-                      ) : (
-                        <span>
-                          {lead.assignedStaffName || 'Not assigned'}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      <td>
+                        <button
+                          type="button"
+                          className="ff-btn ff-btn-ghost ff-btn-sm"
+                          onClick={() => setSelectedLead(lead)}
+                        >
+                          <EyeIcon size={14} />
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination
+              currentPage={page}
+              totalItems={filteredLeads.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          </>
         )}
+      </Card>
 
-        <div className="leads-card-footer">
-          <span>Showing {filteredLeads.length} of {leads.length} enquiries</span>
-          <span>Status changes save automatically</span>
-        </div>
-      </section>
+      {/* Lead Detail & Follow-up Drawer */}
+      <Drawer
+        open={Boolean(selectedLead)}
+        onClose={() => setSelectedLead(null)}
+        eyebrow="ENQUIRY DETAILS"
+        title={selectedLead?.fullName || 'Lead Details'}
+        subtitle={selectedLead?.phone || ''}
+      >
+        {selectedLead && (
+          <>
+            <div className="ff-list-row" style={{ paddingTop: 0 }}>
+              <div
+                className="ff-avatar-badge tone-purple"
+                style={{ width: '46px', height: '46px', fontSize: '17px' }}
+              >
+                {selectedLead.fullName?.charAt(0).toUpperCase() || '?'}
+              </div>
+              <div className="ff-list-main">
+                <strong>{selectedLead.fullName}</strong>
+                <span>{selectedLead.email || 'No email provided'}</span>
+              </div>
+              <StatusBadge status={selectedLead.status || 'NEW'} />
+            </div>
+
+            <div className="ff-detail-grid">
+              <div className="ff-detail-item">
+                <span>Phone</span>
+                <strong>{selectedLead.phone || '—'}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Interest</span>
+                <strong>{formatInterest(selectedLead.interestedIn)}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Source</span>
+                <strong>{selectedLead.source || 'Website'}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Assigned Staff</span>
+                <strong>{selectedLead.assignedStaffName || 'Unassigned'}</strong>
+              </div>
+              <div className="ff-detail-item span-full">
+                <span>Message / Notes</span>
+                <strong>{selectedLead.notes || 'No message provided'}</strong>
+              </div>
+            </div>
+
+            <div className="ff-form-grid" style={{ gridTemplateColumns: '1fr' }}>
+              <div className="ff-field">
+                <label htmlFor="drawer-lead-status">Update Status</label>
+                <select
+                  id="drawer-lead-status"
+                  className="ff-select"
+                  value={selectedLead.status}
+                  disabled={updatingId === selectedLead.id}
+                  onChange={(event) =>
+                    handleStatusChange(selectedLead.id, event.target.value)
+                  }
+                >
+                  <option value="NEW">New</option>
+                  <option value="CONTACTED">Contacted</option>
+                  <option value="FOLLOW_UP">Follow up</option>
+                  <option value="CONVERTED">Converted</option>
+                  <option value="LOST">Lost</option>
+                </select>
+              </div>
+
+              {canAssign && (
+                <div className="ff-field">
+                  <label htmlFor="drawer-lead-staff">Assign Staff</label>
+                  <select
+                    id="drawer-lead-staff"
+                    className="ff-select"
+                    value={selectedLead.assignedStaffId || ''}
+                    disabled={assigningId === selectedLead.id}
+                    onChange={(event) =>
+                      handleAssignmentChange(selectedLead.id, event.target.value)
+                    }
+                  >
+                    <option value="">Unassigned</option>
+                    {staff.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.fullName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </Drawer>
     </div>
   )
 }

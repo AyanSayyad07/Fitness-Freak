@@ -1,6 +1,7 @@
-
 import { useState } from 'react'
 import { activateAccount } from './services/api'
+import { ArrowRightIcon, CheckCircleIcon } from './components/Icons'
+import { AlertBanner } from './components/UI'
 import './App.css'
 
 function ActivationPage() {
@@ -38,11 +39,8 @@ function ActivationPage() {
 
     try {
       setLoading(true)
-
       await activateAccount(token, password)
-
       window.history.replaceState({}, document.title, '/activate')
-
       setSuccess(true)
     } catch (err) {
       setError(err.message || 'Account activation failed.')
@@ -52,68 +50,89 @@ function ActivationPage() {
   }
 
   return (
-    <div className="activation-page">
-      <div className="activation-card">
-        <h1>Fitness Freak</h1>
+    <div className="ff-auth-page">
+      <div className="ff-auth-card">
+        <div className="ff-auth-brand">
+          <div className="ff-brand-mark">FF</div>
+          <div className="ff-brand-copy">
+            <h2>FITNESS FREAK</h2>
+            <span>Account Activation</span>
+          </div>
+        </div>
 
         {success ? (
-          <>
-            <h2>Account Activated!</h2>
-            <p>Your account is ready. You can now log in.</p>
-            <a className="activation-button" href="/">
-              Go to Login
-            </a>
-          </>
+          <div className="ff-empty-state" style={{ padding: '16px 0 6px' }}>
+            <div className="ff-empty-icon" style={{ background: 'var(--ff-success-bg)', color: 'var(--ff-success)' }}>
+              <CheckCircleIcon size={24} />
+            </div>
+            <strong>Account Activated!</strong>
+            <p>Your account is ready. You can now log in to your Fitness Freak workspace.</p>
+            <div className="ff-empty-action" style={{ width: '100%' }}>
+              <a
+                className="ff-btn ff-btn-primary"
+                href="/"
+                style={{ width: '100%', minHeight: '44px' }}
+              >
+                Go to Login
+                <ArrowRightIcon size={16} />
+              </a>
+            </div>
+          </div>
         ) : (
           <>
-            <h2>Activate Your Account</h2>
-            <p>Create a password to access your account.</p>
+            <h1>Activate your account</h1>
+            <p className="ff-auth-subtitle">
+              Create a strong password to finish setting up your Fitness Freak account.
+            </p>
 
             {!token && (
-              <div className="activation-error">
-                Invalid or missing activation link.
+              <div style={{ marginBottom: '14px' }}>
+                <AlertBanner type="error" message="Invalid or missing activation link." />
               </div>
             )}
 
-            <form onSubmit={handleSubmit}>
-              <label htmlFor="password">New Password</label>
-              <input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Enter new password"
-                minLength={12}
-                maxLength={72}
-                required
-              />
+            <form className="ff-auth-form" onSubmit={handleSubmit}>
+              <div className="ff-field">
+                <label htmlFor="password">New Password</label>
+                <input
+                  id="password"
+                  className="ff-input"
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Enter new password"
+                  minLength={12}
+                  maxLength={72}
+                  required
+                />
+              </div>
 
-              <label htmlFor="confirmPassword">Confirm Password</label>
-              <input
-                id="confirmPassword"
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                placeholder="Confirm new password"
-                required
-              />
+              <div className="ff-field">
+                <label htmlFor="confirmPassword">Confirm Password</label>
+                <input
+                  id="confirmPassword"
+                  className="ff-input"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  placeholder="Confirm new password"
+                  required
+                />
+                <span className="ff-field-hint">
+                  Password must contain at least 12 characters.
+                </span>
+              </div>
 
-              <p className="activation-hint">
-                Password must contain at least 12 characters.
-              </p>
-
-              {error && (
-                <div className="activation-error">
-                  {error}
-                </div>
-              )}
+              {error && <AlertBanner type="error" message={error} />}
 
               <button
                 type="submit"
-                className="activation-button"
+                className="ff-btn ff-btn-primary"
                 disabled={loading || !token}
+                style={{ width: '100%', minHeight: '44px', marginTop: '4px' }}
               >
                 {loading ? 'Activating...' : 'Activate Account'}
+                {!loading && <ArrowRightIcon size={16} />}
               </button>
             </form>
           </>
@@ -124,4 +143,3 @@ function ActivationPage() {
 }
 
 export default ActivationPage
-

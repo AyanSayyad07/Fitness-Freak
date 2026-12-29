@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   getClients,
   getMembershipPlans,
@@ -8,6 +7,30 @@ import {
   assignMembership,
   getMembershipsByStatus,
 } from './services/api'
+import {
+  AttendanceIcon,
+  CheckCircleIcon,
+  EditIcon,
+  EyeIcon,
+  MembershipsIcon,
+  PaymentsIcon,
+  PlusIcon,
+  RefreshIcon,
+} from './components/Icons'
+import {
+  AlertBanner,
+  Card,
+  Drawer,
+  EmptyState,
+  FilterPills,
+  LoadingState,
+  Modal,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  StatCard,
+  StatusBadge,
+} from './components/UI'
 
 const emptyPlan = {
   name: '',
@@ -17,6 +40,8 @@ const emptyPlan = {
   price: '',
   active: true,
 }
+
+const PAGE_SIZE = 10
 
 function getToday() {
   const date = new Date()
@@ -39,20 +64,23 @@ function formatDate(date) {
   return new Date(`${date}T00:00:00`).toLocaleDateString('en-IN')
 }
 
-function MembershipsPage({ credentials }) {
+function MembershipsPage({ credentials, onToast }) {
   const [clients, setClients] = useState([])
   const [plans, setPlans] = useState([])
   const [memberships, setMemberships] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [modalError, setModalError] = useState('')
   const [success, setSuccess] = useState('')
   const [activeTab, setActiveTab] = useState('MEMBERSHIPS')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [showAssignForm, setShowAssignForm] = useState(false)
   const [showPlanForm, setShowPlanForm] = useState(false)
   const [editingPlanId, setEditingPlanId] = useState(null)
+  const [selectedMembership, setSelectedMembership] = useState(null)
 
   const [assignmentForm, setAssignmentForm] = useState({
     clientId: '',
@@ -108,16 +136,14 @@ function MembershipsPage({ credentials }) {
       planId: '',
       startDate: getToday(),
     })
-    setError('')
-    setSuccess('')
+    setModalError('')
     setShowAssignForm(true)
   }
 
   function openAddPlanForm() {
     setPlanForm(emptyPlan)
     setEditingPlanId(null)
-    setError('')
-    setSuccess('')
+    setModalError('')
     setShowPlanForm(true)
   }
 
@@ -131,15 +157,14 @@ function MembershipsPage({ credentials }) {
       active: plan.active,
     })
     setEditingPlanId(plan.id)
-    setError('')
-    setSuccess('')
+    setModalError('')
     setShowPlanForm(true)
   }
 
   async function handleAssignMembership(event) {
     event.preventDefault()
     setSaving(true)
-    setError('')
+    setModalError('')
     setSuccess('')
 
     try {
@@ -149,11 +174,13 @@ function MembershipsPage({ credentials }) {
         startDate: assignmentForm.startDate,
       })
 
-      setSuccess('Membership assigned successfully.')
+      const msg = 'Membership assigned successfully.'
+      setSuccess(msg)
+      onToast?.(msg, 'success')
       setShowAssignForm(false)
       await loadData()
     } catch (err) {
-      setError(err.message || 'Unable to assign membership.')
+      setModalError(err.message || 'Unable to assign membership.')
     } finally {
       setSaving(false)
     }
@@ -162,7 +189,7 @@ function MembershipsPage({ credentials }) {
   async function handleSavePlan(event) {
     event.preventDefault()
     setSaving(true)
-    setError('')
+    setModalError('')
     setSuccess('')
 
     const planData = {
@@ -177,10 +204,14 @@ function MembershipsPage({ credentials }) {
     try {
       if (editingPlanId) {
         await updateMembershipPlan(credentials, editingPlanId, planData)
-        setSuccess('Membership plan updated successfully.')
+        const msg = 'Membership plan updated successfully.'
+        setSuccess(msg)
+        onToast?.(msg, 'success')
       } else {
         await createMembershipPlan(credentials, planData)
-        setSuccess('Membership plan created successfully.')
+        const msg = 'Membership plan created successfully.'
+        setSuccess(msg)
+        onToast?.(msg, 'success')
       }
 
       setShowPlanForm(false)
@@ -188,24 +219,32 @@ function MembershipsPage({ credentials }) {
       setEditingPlanId(null)
       await loadData()
     } catch (err) {
-      setError(err.message || 'Unable to save membership plan.')
+      setModalError(err.message || 'Unable to save membership plan.')
     } finally {
       setSaving(false)
     }
   }
 
-  const filteredMemberships = memberships.filter((membership) => {
-    const searchText = search.toLowerCase()
+  const filteredMemberships = useMemo(() => {
+    const searchText = search.trim().toLowerCase()
+    return memberships.filter((membership) => {
+      const matchesSearch =
+        (membership.clientName || '').toLowerCase().includes(searchText) ||
+        (membership.planName || '').toLowerCase().includes(searchText)
+      const matchesStatus =
+        statusFilter === 'ALL' || membership.status === statusFilter
+      return matchesSearch && matchesStatus
+    })
+  }, [memberships, search, statusFilter])
 
-    const matchesSearch =
-      (membership.clientName || '').toLowerCase().includes(searchText) ||
-      (membership.planName || '').toLowerCase().includes(searchText)
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter, activeTab])
 
-    const matchesStatus =
-      statusFilter === 'ALL' || membership.status === statusFilter
-
-    return matchesSearch && matchesStatus
-  })
+  const paginatedMemberships = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredMemberships.slice(start, start + PAGE_SIZE)
+  }, [filteredMemberships, page])
 
   const statusCounts = {
     ALL: memberships.length,
@@ -217,135 +256,151 @@ function MembershipsPage({ credentials }) {
 
   const totalCollected = memberships.reduce(
     (total, item) => total + Number(item.paidAmount || 0),
-    0,
+    0
   )
 
   const totalDue = memberships.reduce(
     (total, item) => total + Number(item.remainingAmount || 0),
-    0,
+    0
   )
 
   const activePlans = plans.filter((plan) => plan.active).length
 
   return (
-    <section className="memberships-page">
-      <div className="membership-page-header">
-        <div>
-          <span className="membership-eyebrow">SUBSCRIPTIONS & PLANS</span>
-          <h2>Membership Management</h2>
-          <p>Manage client subscriptions, plans, payments and renewals.</p>
-        </div>
+    <div className="ff-page-stack">
+      <PageHeader
+        eyebrow="Subscriptions & Plans"
+        title="Membership Management"
+        subtitle="Manage client subscriptions, membership plans, payments, and renewals."
+        actions={
+          <>
+            <button
+              type="button"
+              className="ff-btn ff-btn-secondary"
+              onClick={loadData}
+              disabled={loading}
+            >
+              <RefreshIcon size={15} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              className="ff-btn ff-btn-primary"
+              onClick={openAssignForm}
+            >
+              <PlusIcon size={16} />
+              Assign Membership
+            </button>
+          </>
+        }
+      />
 
-        <button className="membership-primary-button" onClick={openAssignForm}>
-          <span>＋</span> Assign Membership
-        </button>
-      </div>
+      {error && (
+        <AlertBanner type="error" message={error} onDismiss={() => setError('')} />
+      )}
+      {success && (
+        <AlertBanner type="success" message={success} onDismiss={() => setSuccess('')} />
+      )}
 
-      {error && <div className="clients-error">{error}</div>}
-      {success && <div className="clients-success">{success}</div>}
+      <section className="ff-stats-grid">
+        <StatCard
+          featured
+          label="Amount Collected"
+          value={formatCurrency(totalCollected)}
+          description="Total recorded membership fees"
+          icon={<PaymentsIcon size={19} />}
+          badge={{ text: `${memberships.length} subscriptions` }}
+        />
+        <StatCard
+          label="Active Memberships"
+          value={statusCounts.ACTIVE}
+          description="Currently active plans"
+          icon={<CheckCircleIcon size={19} />}
+          tone="green"
+          badge={{ text: 'Active', tone: 'success' }}
+        />
+        <StatCard
+          label="Total Memberships"
+          value={memberships.length}
+          description="All subscription records"
+          icon={<MembershipsIcon size={19} />}
+          tone="purple"
+        />
+        <StatCard
+          label="Outstanding Balance"
+          value={formatCurrency(totalDue)}
+          description="Remaining membership fees"
+          icon={<AttendanceIcon size={19} />}
+          tone="amber"
+          badge={{ text: `${statusCounts.PENDING} pending`, tone: 'warning' }}
+        />
+      </section>
 
-      <div className="membership-stats-grid">
-        <div className="membership-stat-card">
-          <div className="membership-stat-icon purple">♙</div>
-          <div>
-            <span>Total Memberships</span>
-            <strong>{memberships.length}</strong>
-            <small>All subscription records</small>
-          </div>
-        </div>
-
-        <div className="membership-stat-card">
-          <div className="membership-stat-icon green">✓</div>
-          <div>
-            <span>Active Memberships</span>
-            <strong>{statusCounts.ACTIVE}</strong>
-            <small>Currently active plans</small>
-          </div>
-        </div>
-
-        <div className="membership-stat-card">
-          <div className="membership-stat-icon orange">₹</div>
-          <div>
-            <span>Amount Collected</span>
-            <strong>{formatCurrency(totalCollected)}</strong>
-            <small>Total recorded payments</small>
-          </div>
-        </div>
-
-        <div className="membership-stat-card">
-          <div className="membership-stat-icon red">◷</div>
-          <div>
-            <span>Outstanding Balance</span>
-            <strong>{formatCurrency(totalDue)}</strong>
-            <small>Remaining membership fees</small>
-          </div>
-        </div>
-      </div>
-
-      <div className="membership-tabs">
+      <div className="ff-tabs" role="tablist">
         <button
-          className={activeTab === 'MEMBERSHIPS' ? 'active' : ''}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'MEMBERSHIPS'}
+          className={`ff-tab ${activeTab === 'MEMBERSHIPS' ? 'is-active' : ''}`}
           onClick={() => setActiveTab('MEMBERSHIPS')}
         >
           Client Memberships
-          <span>{memberships.length}</span>
+          <span className="ff-tab-count">{memberships.length}</span>
         </button>
 
         <button
-          className={activeTab === 'PLANS' ? 'active' : ''}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'PLANS'}
+          className={`ff-tab ${activeTab === 'PLANS' ? 'is-active' : ''}`}
           onClick={() => setActiveTab('PLANS')}
         >
           Membership Plans
-          <span>{plans.length}</span>
+          <span className="ff-tab-count">{plans.length}</span>
         </button>
       </div>
 
       {activeTab === 'MEMBERSHIPS' ? (
-        <>
-          <div className="membership-content-toolbar">
-            <div>
-              <h3>Client Subscriptions</h3>
-              <p>Track membership periods, payments and status.</p>
-            </div>
-
-            <div className="membership-search">
-              <span>⌕</span>
-              <input
-                type="search"
-                placeholder="Search client or plan..."
+        <Card
+          title="Client Subscriptions"
+          subtitle="Track membership periods, payments, and status."
+        >
+          <div className="ff-toolbar">
+            <div className="ff-toolbar-left">
+              <SearchInput
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={setSearch}
+                placeholder="Search client or plan..."
+              />
+              <FilterPills
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={['ALL', 'PENDING', 'ACTIVE', 'EXPIRED', 'CANCELLED'].map(
+                  (status) => ({
+                    value: status,
+                    label:
+                      status === 'ALL'
+                        ? 'All'
+                        : status.charAt(0) + status.slice(1).toLowerCase(),
+                    count: statusCounts[status],
+                  })
+                )}
               />
             </div>
           </div>
 
-          <div className="membership-filter-row">
-            {['ALL', 'PENDING', 'ACTIVE', 'EXPIRED', 'CANCELLED'].map((status) => (
-              <button
-                key={status}
-                className={statusFilter === status ? 'active' : ''}
-                onClick={() => setStatusFilter(status)}
-              >
-                {status === 'ALL'
-                  ? 'All'
-                  : status.charAt(0) + status.slice(1).toLowerCase()}
-                <span>{statusCounts[status]}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="membership-data-panel">
-            {loading ? (
-              <div className="clients-message">Loading memberships...</div>
-            ) : filteredMemberships.length === 0 ? (
-              <div className="membership-empty-state">
-                <span>♙</span>
-                <strong>No memberships found</strong>
-                <p>Try changing your search or status filter.</p>
-              </div>
-            ) : (
-              <div className="clients-table-wrapper">
-                <table className="clients-table membership-table membership-modern-table">
+          {loading ? (
+            <LoadingState message="Loading memberships..." rows={5} />
+          ) : filteredMemberships.length === 0 ? (
+            <EmptyState
+              icon={<MembershipsIcon size={22} />}
+              title="No memberships found"
+              description="Try changing your search or status filter."
+            />
+          ) : (
+            <>
+              <div className="ff-table-wrap">
+                <table className="ff-table">
                   <thead>
                     <tr>
                       <th>Client</th>
@@ -356,113 +411,49 @@ function MembershipsPage({ credentials }) {
                       <th>Paid</th>
                       <th>Balance</th>
                       <th>Status</th>
+                      <th>Details</th>
                     </tr>
                   </thead>
 
                   <tbody>
-                    {filteredMemberships.map((membership) => (
+                    {paginatedMemberships.map((membership) => (
                       <tr key={membership.id}>
                         <td>
-                          <strong className="membership-client-name">
+                          <strong style={{ color: 'var(--ff-text-primary)' }}>
                             {membership.clientName || '—'}
                           </strong>
                         </td>
                         <td>{membership.planName || '—'}</td>
                         <td>{formatDate(membership.startDate)}</td>
                         <td>{formatDate(membership.endDate)}</td>
-                        <td className="membership-money">
+                        <td className="ff-money">
                           {formatCurrency(membership.totalAmount)}
                         </td>
-                        <td className="membership-paid">
+                        <td className="ff-money" style={{ color: 'var(--ff-success)' }}>
                           {formatCurrency(membership.paidAmount)}
                         </td>
-                        <td className={
-                          Number(membership.remainingAmount) > 0
-                            ? 'membership-balance-due'
-                            : 'membership-balance-paid'
-                        }>
+                        <td
+                          className="ff-money"
+                          style={{
+                            color:
+                              Number(membership.remainingAmount) > 0
+                                ? 'var(--ff-danger)'
+                                : 'var(--ff-success)',
+                          }}
+                        >
                           {formatCurrency(membership.remainingAmount)}
                         </td>
                         <td>
-                          <span className={`membership-status-pill ${String(membership.status || '').toLowerCase()}`}>
-                            {membership.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="membership-content-toolbar">
-            <div>
-              <h3>Available Membership Plans</h3>
-              <p>{activePlans} active plans available for assignment.</p>
-            </div>
-
-            <button className="membership-primary-button" onClick={openAddPlanForm}>
-              <span>＋</span> Add Plan
-            </button>
-          </div>
-
-          <div className="membership-data-panel">
-            {loading ? (
-              <div className="clients-message">Loading plans...</div>
-            ) : plans.length === 0 ? (
-              <div className="membership-empty-state">
-                <span>▤</span>
-                <strong>No membership plans yet</strong>
-                <p>Create your first plan to start assigning memberships.</p>
-              </div>
-            ) : (
-              <div className="clients-table-wrapper">
-                <table className="clients-table membership-modern-table">
-                  <thead>
-                    <tr>
-                      <th>Plan Name</th>
-                      <th>Category</th>
-                      <th>Duration</th>
-                      <th>Price</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {plans.map((plan) => (
-                      <tr key={plan.id}>
-                        <td>
-                          <strong className="membership-client-name">{plan.name}</strong>
-                          {plan.description && (
-                            <small className="membership-plan-description">
-                              {plan.description}
-                            </small>
-                          )}
-                        </td>
-                        <td>
-                          <span className="membership-category-label">
-                            {plan.category.replaceAll('_', ' ')}
-                          </span>
-                        </td>
-                        <td>{plan.durationDays} days</td>
-                        <td className="membership-money">
-                          {formatCurrency(plan.price)}
-                        </td>
-                        <td>
-                          <span className={`membership-status-pill ${plan.active ? 'active' : 'inactive'}`}>
-                            {plan.active ? 'Active' : 'Inactive'}
-                          </span>
+                          <StatusBadge status={membership.status} />
                         </td>
                         <td>
                           <button
-                            className="membership-edit-button"
-                            onClick={() => openEditPlanForm(plan)}
+                            type="button"
+                            className="ff-btn ff-btn-ghost ff-btn-sm"
+                            onClick={() => setSelectedMembership(membership)}
                           >
-                            Edit
+                            <EyeIcon size={14} />
+                            View
                           </button>
                         </td>
                       </tr>
@@ -470,243 +461,409 @@ function MembershipsPage({ credentials }) {
                   </tbody>
                 </table>
               </div>
-            )}
-          </div>
-        </>
+
+              <Pagination
+                currentPage={page}
+                totalItems={filteredMemberships.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setPage}
+              />
+            </>
+          )}
+        </Card>
+      ) : (
+        <Card
+          title="Available Membership Plans"
+          subtitle={`${activePlans} active plans available for assignment.`}
+          action={
+            <button
+              type="button"
+              className="ff-btn ff-btn-primary ff-btn-sm"
+              onClick={openAddPlanForm}
+            >
+              <PlusIcon size={15} />
+              Add Plan
+            </button>
+          }
+        >
+          {loading ? (
+            <LoadingState message="Loading plans..." rows={4} />
+          ) : plans.length === 0 ? (
+            <EmptyState
+              icon={<MembershipsIcon size={22} />}
+              title="No membership plans yet"
+              description="Create your first plan to start assigning memberships."
+              action={
+                <button
+                  type="button"
+                  className="ff-btn ff-btn-primary"
+                  onClick={openAddPlanForm}
+                >
+                  <PlusIcon size={15} />
+                  Create Plan
+                </button>
+              }
+            />
+          ) : (
+            <div className="ff-table-wrap">
+              <table className="ff-table">
+                <thead>
+                  <tr>
+                    <th>Plan Name</th>
+                    <th>Category</th>
+                    <th>Duration</th>
+                    <th>Price</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {plans.map((plan) => (
+                    <tr key={plan.id}>
+                      <td>
+                        <strong style={{ color: 'var(--ff-text-primary)' }}>
+                          {plan.name}
+                        </strong>
+                        {plan.description && (
+                          <span className="ff-cell-sub">{plan.description}</span>
+                        )}
+                      </td>
+                      <td>
+                        <StatusBadge
+                          status="NEW"
+                          label={plan.category.replaceAll('_', ' ')}
+                        />
+                      </td>
+                      <td>{plan.durationDays} days</td>
+                      <td className="ff-money">{formatCurrency(plan.price)}</td>
+                      <td>
+                        <StatusBadge
+                          status={plan.active ? 'ACTIVE' : 'INACTIVE'}
+                          label={plan.active ? 'Active' : 'Inactive'}
+                        />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="ff-btn ff-btn-secondary ff-btn-sm"
+                          onClick={() => openEditPlanForm(plan)}
+                        >
+                          <EditIcon size={14} />
+                          Edit
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
       )}
 
-      {showAssignForm && (
-        <div className="client-modal-overlay">
-          <form className="client-form membership-modern-form" onSubmit={handleAssignMembership}>
-            <div className="client-form-header">
-              <div>
-                <span className="membership-eyebrow">NEW SUBSCRIPTION</span>
-                <h2>Assign Membership</h2>
-                <p>Select a client, plan and membership start date.</p>
-              </div>
-              <button
-                type="button"
-                className="close-client-form"
-                onClick={() => setShowAssignForm(false)}
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="membership-form-grid">
-              <label>
-                Client *
-                <select
-                  value={assignmentForm.clientId}
-                  onChange={(event) => setAssignmentForm({
+      {/* Assign Membership Modal */}
+      <Modal
+        open={showAssignForm}
+        onClose={() => setShowAssignForm(false)}
+        eyebrow="New Subscription"
+        title="Assign Membership"
+        subtitle="Select an active client, membership plan, and start date."
+        size="md"
+        busy={saving}
+      >
+        <form onSubmit={handleAssignMembership}>
+          <div className="ff-form-grid" style={{ gridTemplateColumns: '1fr' }}>
+            <div className="ff-field">
+              <label htmlFor="assign-client">Client *</label>
+              <select
+                id="assign-client"
+                className="ff-select"
+                value={assignmentForm.clientId}
+                onChange={(event) =>
+                  setAssignmentForm({
                     ...assignmentForm,
                     clientId: event.target.value,
-                  })}
-                  required
-                >
-                  <option value="">Select client</option>
-                  {clients.map((client) => (
-                    <option key={client.id} value={client.id}>
-                      {client.fullName} — {client.email}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  })
+                }
+                required
+              >
+                <option value="">Select client</option>
+                {clients.map((client) => (
+                  <option key={client.id} value={client.id}>
+                    {client.fullName} — {client.email}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-              <label>
-                Membership Plan *
-                <select
-                  value={assignmentForm.planId}
-                  onChange={(event) => setAssignmentForm({
+            <div className="ff-field">
+              <label htmlFor="assign-plan">Membership Plan *</label>
+              <select
+                id="assign-plan"
+                className="ff-select"
+                value={assignmentForm.planId}
+                onChange={(event) =>
+                  setAssignmentForm({
                     ...assignmentForm,
                     planId: event.target.value,
-                  })}
-                  required
-                >
-                  <option value="">Select plan</option>
-                  {plans.filter((plan) => plan.active).map((plan) => (
+                  })
+                }
+                required
+              >
+                <option value="">Select plan</option>
+                {plans
+                  .filter((plan) => plan.active)
+                  .map((plan) => (
                     <option key={plan.id} value={plan.id}>
                       {plan.name} — {formatCurrency(plan.price)}
                     </option>
                   ))}
-                </select>
-              </label>
+              </select>
+            </div>
 
-              <label>
-                Start Date *
-                <input
-                  type="date"
-                  value={assignmentForm.startDate}
-                  min={getToday()}
-                  onChange={(event) => setAssignmentForm({
+            <div className="ff-field">
+              <label htmlFor="assign-start">Start Date *</label>
+              <input
+                id="assign-start"
+                className="ff-input"
+                type="date"
+                value={assignmentForm.startDate}
+                min={getToday()}
+                onChange={(event) =>
+                  setAssignmentForm({
                     ...assignmentForm,
                     startDate: event.target.value,
-                  })}
-                  required
-                />
-              </label>
-            </div>
-
-            {error && <div className="clients-error">{error}</div>}
-
-            <div className="client-form-actions">
-              <button
-                type="button"
-                className="cancel-client-button"
-                onClick={() => setShowAssignForm(false)}
-                disabled={saving}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="membership-primary-button"
-                disabled={
-                  saving ||
-                  clients.length === 0 ||
-                  plans.filter((plan) => plan.active).length === 0
+                  })
                 }
-              >
-                {saving ? 'Assigning...' : 'Assign Membership'}
-              </button>
+                required
+              />
             </div>
-          </form>
-        </div>
-      )}
+          </div>
 
-      {showPlanForm && (
-        <div className="client-modal-overlay">
-          <form className="client-form membership-modern-form" onSubmit={handleSavePlan}>
-            <div className="client-form-header">
-              <div>
-                <span className="membership-eyebrow">PLAN CONFIGURATION</span>
-                <h2>{editingPlanId ? 'Edit Membership Plan' : 'Create Membership Plan'}</h2>
-                <p>Set the details, duration and price for this plan.</p>
-              </div>
-              <button
-                type="button"
-                className="close-client-form"
-                onClick={() => setShowPlanForm(false)}
-              >
-                ×
-              </button>
+          {modalError && (
+            <div style={{ marginTop: '14px' }}>
+              <AlertBanner type="error" message={modalError} />
+            </div>
+          )}
+
+          <div className="ff-form-actions">
+            <button
+              type="button"
+              className="ff-btn ff-btn-ghost"
+              onClick={() => setShowAssignForm(false)}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="ff-btn ff-btn-primary"
+              disabled={
+                saving ||
+                clients.length === 0 ||
+                plans.filter((plan) => plan.active).length === 0
+              }
+            >
+              {saving ? 'Assigning...' : 'Assign Membership'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Add / Edit Plan Modal */}
+      <Modal
+        open={showPlanForm}
+        onClose={() => setShowPlanForm(false)}
+        eyebrow="Plan Configuration"
+        title={editingPlanId ? 'Edit Membership Plan' : 'Create Membership Plan'}
+        subtitle="Set the details, duration, and price for this membership plan."
+        size="md"
+        busy={saving}
+      >
+        <form onSubmit={handleSavePlan}>
+          <div className="ff-form-grid">
+            <div className="ff-field">
+              <label htmlFor="plan-name">Plan Name *</label>
+              <input
+                id="plan-name"
+                className="ff-input"
+                value={planForm.name}
+                onChange={(event) =>
+                  setPlanForm({ ...planForm, name: event.target.value })
+                }
+                maxLength={150}
+                required
+              />
             </div>
 
-            <div className="membership-form-grid">
-              <label>
-                Plan Name *
-                <input
-                  value={planForm.name}
-                  onChange={(event) => setPlanForm({
-                    ...planForm,
-                    name: event.target.value,
-                  })}
-                  maxLength="150"
-                  required
-                />
-              </label>
+            <div className="ff-field">
+              <label htmlFor="plan-category">Category *</label>
+              <select
+                id="plan-category"
+                className="ff-select"
+                value={planForm.category}
+                onChange={(event) =>
+                  setPlanForm({ ...planForm, category: event.target.value })
+                }
+                required
+              >
+                <option value="GYM">Gym</option>
+                <option value="YOGA">Yoga</option>
+                <option value="COMBINED">Combined Gym + Yoga</option>
+                <option value="PERSONAL_TRAINING">Personal Training</option>
+                <option value="GROUP_FITNESS">Group Fitness</option>
+              </select>
+            </div>
 
-              <label>
-                Category *
-                <select
-                  value={planForm.category}
-                  onChange={(event) => setPlanForm({
-                    ...planForm,
-                    category: event.target.value,
-                  })}
-                  required
-                >
-                  <option value="GYM">Gym</option>
-                  <option value="YOGA">Yoga</option>
-                  <option value="COMBINED">Combined Gym + Yoga</option>
-                  <option value="PERSONAL_TRAINING">Personal Training</option>
-                  <option value="GROUP_FITNESS">Group Fitness</option>
-                </select>
-              </label>
+            <div className="ff-field">
+              <label htmlFor="plan-duration">Duration (days) *</label>
+              <input
+                id="plan-duration"
+                className="ff-input"
+                type="number"
+                min="1"
+                max="3650"
+                value={planForm.durationDays}
+                onChange={(event) =>
+                  setPlanForm({ ...planForm, durationDays: event.target.value })
+                }
+                required
+              />
+            </div>
 
-              <label>
-                Duration (days) *
-                <input
-                  type="number"
-                  min="1"
-                  max="3650"
-                  value={planForm.durationDays}
-                  onChange={(event) => setPlanForm({
-                    ...planForm,
-                    durationDays: event.target.value,
-                  })}
-                  required
-                />
-              </label>
+            <div className="ff-field">
+              <label htmlFor="plan-price">Price (₹) *</label>
+              <input
+                id="plan-price"
+                className="ff-input"
+                type="number"
+                min="0"
+                step="0.01"
+                value={planForm.price}
+                onChange={(event) =>
+                  setPlanForm({ ...planForm, price: event.target.value })
+                }
+                required
+              />
+            </div>
 
-              <label>
-                Price (₹) *
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={planForm.price}
-                  onChange={(event) => setPlanForm({
-                    ...planForm,
-                    price: event.target.value,
-                  })}
-                  required
-                />
-              </label>
+            <div className="ff-field span-full">
+              <label htmlFor="plan-description">Description</label>
+              <textarea
+                id="plan-description"
+                className="ff-textarea"
+                value={planForm.description}
+                onChange={(event) =>
+                  setPlanForm({ ...planForm, description: event.target.value })
+                }
+                maxLength={1000}
+                rows={3}
+              />
+            </div>
 
-              <label className="membership-description-field">
-                Description
-                <textarea
-                  value={planForm.description}
-                  onChange={(event) => setPlanForm({
-                    ...planForm,
-                    description: event.target.value,
-                  })}
-                  maxLength="1000"
-                  rows="3"
-                />
-              </label>
-
-              <label className="membership-active-field">
+            <div className="ff-field span-full">
+              <label className="ff-checkbox-row">
                 <input
                   type="checkbox"
                   checked={planForm.active}
-                  onChange={(event) => setPlanForm({
-                    ...planForm,
-                    active: event.target.checked,
-                  })}
+                  onChange={(event) =>
+                    setPlanForm({ ...planForm, active: event.target.checked })
+                  }
                 />
                 Plan is active and available for assignment
               </label>
             </div>
+          </div>
 
-            {error && <div className="clients-error">{error}</div>}
-
-            <div className="client-form-actions">
-              <button
-                type="button"
-                className="cancel-client-button"
-                onClick={() => setShowPlanForm(false)}
-                disabled={saving}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="membership-primary-button"
-                disabled={saving}
-              >
-                {saving
-                  ? 'Saving...'
-                  : editingPlanId
-                    ? 'Update Plan'
-                    : 'Create Plan'}
-              </button>
+          {modalError && (
+            <div style={{ marginTop: '14px' }}>
+              <AlertBanner type="error" message={modalError} />
             </div>
-          </form>
-        </div>
-      )}
-    </section>
+          )}
+
+          <div className="ff-form-actions">
+            <button
+              type="button"
+              className="ff-btn ff-btn-ghost"
+              onClick={() => setShowPlanForm(false)}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="ff-btn ff-btn-primary"
+              disabled={saving}
+            >
+              {saving
+                ? 'Saving...'
+                : editingPlanId
+                  ? 'Update Plan'
+                  : 'Create Plan'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Membership Detail Drawer */}
+      <Drawer
+        open={Boolean(selectedMembership)}
+        onClose={() => setSelectedMembership(null)}
+        eyebrow="SUBSCRIPTION DETAILS"
+        title={selectedMembership?.clientName || 'Membership'}
+        subtitle={selectedMembership?.planName || ''}
+      >
+        {selectedMembership && (
+          <>
+            <div className="ff-list-row" style={{ paddingTop: 0 }}>
+              <div className="ff-avatar-badge">
+                {(selectedMembership.clientName || 'M').charAt(0).toUpperCase()}
+              </div>
+              <div className="ff-list-main">
+                <strong>{selectedMembership.clientName}</strong>
+                <span>{selectedMembership.planName}</span>
+              </div>
+              <StatusBadge status={selectedMembership.status} />
+            </div>
+
+            <div className="ff-detail-grid">
+              <div className="ff-detail-item">
+                <span>Start Date</span>
+                <strong>{formatDate(selectedMembership.startDate)}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>End Date</span>
+                <strong>{formatDate(selectedMembership.endDate)}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Total Fee</span>
+                <strong>{formatCurrency(selectedMembership.totalAmount)}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Amount Paid</span>
+                <strong style={{ color: 'var(--ff-success)' }}>
+                  {formatCurrency(selectedMembership.paidAmount)}
+                </strong>
+              </div>
+              <div className="ff-detail-item span-full">
+                <span>Remaining Balance</span>
+                <strong
+                  style={{
+                    color:
+                      Number(selectedMembership.remainingAmount) > 0
+                        ? 'var(--ff-danger)'
+                        : 'var(--ff-success)',
+                  }}
+                >
+                  {formatCurrency(selectedMembership.remainingAmount)}
+                </strong>
+              </div>
+            </div>
+          </>
+        )}
+      </Drawer>
+    </div>
   )
 }
 

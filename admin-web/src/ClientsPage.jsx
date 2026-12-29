@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   getClients,
   createClient,
@@ -7,6 +6,30 @@ import {
   deleteClient,
   reactivateClient,
 } from './services/api'
+import {
+  CheckCircleIcon,
+  ClientsIcon,
+  EditIcon,
+  EyeIcon,
+  PlusIcon,
+  RefreshIcon,
+  SortIcon,
+} from './components/Icons'
+import {
+  AlertBanner,
+  Card,
+  ConfirmDialog,
+  Drawer,
+  EmptyState,
+  FilterPills,
+  LoadingState,
+  Modal,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  StatCard,
+  StatusBadge,
+} from './components/UI'
 
 const emptyForm = {
   fullName: '',
@@ -20,16 +43,26 @@ const emptyForm = {
   notes: '',
 }
 
-function ClientsPage({ credentials }) {
+const PAGE_SIZE = 10
+
+function ClientsPage({ credentials, onToast }) {
   const [clients, setClients] = useState([])
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [sortAsc, setSortAsc] = useState(true)
+  const [page, setPage] = useState(1)
+
   const [form, setForm] = useState(emptyForm)
   const [editingId, setEditingId] = useState(null)
   const [showForm, setShowForm] = useState(false)
+  const [detailClient, setDetailClient] = useState(null)
+  const [confirmState, setConfirmState] = useState(null)
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
+  const [formError, setFormError] = useState('')
   const [success, setSuccess] = useState('')
 
   async function loadClients() {
@@ -53,8 +86,7 @@ function ClientsPage({ credentials }) {
   function openAddForm() {
     setForm(emptyForm)
     setEditingId(null)
-    setError('')
-    setSuccess('')
+    setFormError('')
     setShowForm(true)
   }
 
@@ -70,21 +102,21 @@ function ClientsPage({ credentials }) {
       emergencyContactPhone: client.emergencyContactPhone || '',
       notes: client.notes || '',
     })
-
     setEditingId(client.id)
-    setError('')
-    setSuccess('')
+    setFormError('')
+    setDetailClient(null)
     setShowForm(true)
   }
 
   function handleChange(event) {
     const { name, value } = event.target
-    setForm(previous => ({ ...previous, [name]: value }))
+    setForm((previous) => ({ ...previous, [name]: value }))
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
     setSaving(true)
+    setFormError('')
     setError('')
     setSuccess('')
 
@@ -104,10 +136,14 @@ function ClientsPage({ credentials }) {
     try {
       if (editingId) {
         await updateClient(credentials, editingId, clientData)
-        setSuccess('Client updated successfully.')
+        const msg = 'Client updated successfully.'
+        setSuccess(msg)
+        onToast?.(msg, 'success')
       } else {
         await createClient(credentials, clientData)
-        setSuccess('Client created. An activation invitation will be emailed.')
+        const msg = 'Client created. An activation invitation will be emailed.'
+        setSuccess(msg)
+        onToast?.(msg, 'success')
       }
 
       setShowForm(false)
@@ -115,421 +151,608 @@ function ClientsPage({ credentials }) {
       setEditingId(null)
       await loadClients()
     } catch (err) {
-      setError(err.message || 'Unable to save client.')
+      setFormError(err.message || 'Unable to save client.')
     } finally {
       setSaving(false)
     }
   }
 
-  async function handleDeactivate(client) {
-    if (!window.confirm(`Are you sure you want to deactivate ${client.fullName}?`)) {
-      return
-    }
-
+  async function executeStatusAction() {
+    if (!confirmState) return
+    const { type, client } = confirmState
+    setConfirming(true)
     setError('')
     setSuccess('')
 
     try {
-      await deleteClient(credentials, client.id)
-      setSuccess('Client deactivated successfully.')
+      if (type === 'deactivate') {
+        await deleteClient(credentials, client.id)
+        const msg = 'Client deactivated successfully.'
+        setSuccess(msg)
+        onToast?.(msg, 'success')
+      } else {
+        await reactivateClient(credentials, client.id)
+        const msg = 'Client reactivated successfully.'
+        setSuccess(msg)
+        onToast?.(msg, 'success')
+      }
+      setConfirmState(null)
+      setDetailClient(null)
       await loadClients()
     } catch (err) {
-      setError(err.message || 'Unable to deactivate client.')
+      setError(
+        err.message ||
+          `Unable to ${type === 'deactivate' ? 'deactivate' : 'reactivate'} client.`
+      )
+      setConfirmState(null)
+    } finally {
+      setConfirming(false)
     }
   }
 
-  async function handleReactivate(client) {
-    if (!window.confirm(`Are you sure you want to reactivate ${client.fullName}?`)) {
-      return
-    }
+  const activeCount = clients.filter((c) => c.status === 'ACTIVE').length
+  const inactiveCount = clients.filter((c) => c.status === 'INACTIVE').length
 
-    setError('')
-    setSuccess('')
+  const filteredClients = useMemo(() => {
+    const searchText = search.trim().toLowerCase()
+    const matches = clients.filter((client) => {
+      const matchesSearch =
+        (client.fullName || '').toLowerCase().includes(searchText) ||
+        (client.email || '').toLowerCase().includes(searchText) ||
+        (client.phone || '').toLowerCase().includes(searchText)
 
-    try {
-      await reactivateClient(credentials, client.id)
-      setSuccess('Client reactivated successfully.')
-      await loadClients()
-    } catch (err) {
-      setError(err.message || 'Unable to reactivate client.')
-    }
-  }
+      const matchesStatus =
+        statusFilter === 'ALL' || client.status === statusFilter
 
-  const filteredClients = clients.filter(client => {
-    const searchText = search.toLowerCase()
+      return matchesSearch && matchesStatus
+    })
 
-    const matchesSearch =
-      (client.fullName || '').toLowerCase().includes(searchText) ||
-      (client.email || '').toLowerCase().includes(searchText) ||
-      (client.phone || '').toLowerCase().includes(searchText)
+    return [...matches].sort((a, b) => {
+      const cmp = (a.fullName || '').localeCompare(b.fullName || '')
+      return sortAsc ? cmp : -cmp
+    })
+  }, [clients, search, statusFilter, sortAsc])
 
-    const matchesStatus =
-      statusFilter === 'ALL' || client.status === statusFilter
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter])
 
-    return matchesSearch && matchesStatus
-  })
-
-  const activeCount = clients.filter(c => c.status === 'ACTIVE').length
-  const inactiveCount = clients.filter(c => c.status === 'INACTIVE').length
+  const paginatedClients = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredClients.slice(start, start + PAGE_SIZE)
+  }, [filteredClients, page])
 
   function initials(name) {
     return (name || 'C')
       .trim()
       .split(/\s+/)
       .slice(0, 2)
-      .map(part => part.charAt(0).toUpperCase())
+      .map((part) => part.charAt(0).toUpperCase())
       .join('')
   }
 
   return (
-    <section className="clients-page">
+    <div className="ff-page-stack">
+      <PageHeader
+        eyebrow="Client Management"
+        title="Members & Clients"
+        subtitle="Manage your studio members, emergency contacts, and account statuses."
+        actions={
+          <>
+            <button
+              type="button"
+              className="ff-btn ff-btn-secondary"
+              onClick={loadClients}
+              disabled={loading}
+            >
+              <RefreshIcon size={15} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              className="ff-btn ff-btn-primary"
+              onClick={openAddForm}
+            >
+              <PlusIcon size={16} />
+              Add New Client
+            </button>
+          </>
+        }
+      />
 
-      <div className="clients-toolbar">
-        <div>
-          <span className="clients-eyebrow">CLIENT MANAGEMENT</span>
-          <h2>Manage Clients</h2>
-          <p>Manage your studio members and their account information.</p>
-        </div>
+      {error && (
+        <AlertBanner
+          type="error"
+          message={error}
+          onDismiss={() => setError('')}
+        />
+      )}
+      {success && (
+        <AlertBanner
+          type="success"
+          message={success}
+          onDismiss={() => setSuccess('')}
+        />
+      )}
 
-        <button className="add-client-button" onClick={openAddForm}>
-          <span>＋</span> Add New Client
-        </button>
-      </div>
+      <section className="ff-stats-grid cols-3">
+        <StatCard
+          featured
+          label="Total Clients"
+          value={clients.length}
+          description="All registered studio clients"
+          icon={<ClientsIcon size={19} />}
+          badge={{ text: 'Directory' }}
+        />
+        <StatCard
+          label="Active Clients"
+          value={activeCount}
+          description="Currently active accounts"
+          icon={<CheckCircleIcon size={19} />}
+          tone="green"
+          badge={{ text: 'Active', tone: 'success' }}
+        />
+        <StatCard
+          label="Inactive Clients"
+          value={inactiveCount}
+          description="Deactivated accounts"
+          icon={<ClientsIcon size={19} />}
+          tone="amber"
+          badge={{ text: 'Inactive', tone: 'warning' }}
+        />
+      </section>
 
-      {error && <div className="clients-error">{error}</div>}
-      {success && <div className="clients-success">{success}</div>}
-
-      <div className="clients-overview">
-        <div className="clients-overview-card">
-          <div className="clients-overview-icon purple">♙</div>
-          <div>
-            <span>Total Clients</span>
-            <strong>{clients.length}</strong>
-            <small>All registered clients</small>
-          </div>
-        </div>
-
-        <div className="clients-overview-card">
-          <div className="clients-overview-icon green">✓</div>
-          <div>
-            <span>Active Clients</span>
-            <strong>{activeCount}</strong>
-            <small>Currently active accounts</small>
-          </div>
-        </div>
-
-        <div className="clients-overview-card">
-          <div className="clients-overview-icon orange">○</div>
-          <div>
-            <span>Inactive Clients</span>
-            <strong>{inactiveCount}</strong>
-            <small>Deactivated accounts</small>
-          </div>
-        </div>
-      </div>
-
-      <div className="clients-directory">
-        <div className="clients-directory-header">
-          <div>
-            <h3>Client Directory</h3>
-            <p>Search and manage your registered clients.</p>
-          </div>
-
-          <button
-            className="clients-refresh"
-            onClick={loadClients}
-            disabled={loading}
-          >
-            ↻ Refresh
-          </button>
-        </div>
-
-        <div className="clients-controls">
-          <div className="clients-search">
-            <span>⌕</span>
-            <input
-              type="search"
-              placeholder="Search name, email or phone..."
+      <Card
+        title="Client Directory"
+        subtitle={`Showing ${filteredClients.length} of ${clients.length} clients`}
+      >
+        <div className="ff-toolbar">
+          <div className="ff-toolbar-left">
+            <SearchInput
               value={search}
-              onChange={event => setSearch(event.target.value)}
+              onChange={setSearch}
+              placeholder="Search name, email or phone..."
+            />
+            <FilterPills
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'ALL', label: 'All', count: clients.length },
+                { value: 'ACTIVE', label: 'Active', count: activeCount },
+                { value: 'INACTIVE', label: 'Inactive', count: inactiveCount },
+              ]}
             />
           </div>
-
-          <div className="client-status-filters">
-            {[
-              { value: 'ALL', label: 'All', count: clients.length },
-              { value: 'ACTIVE', label: 'Active', count: activeCount },
-              { value: 'INACTIVE', label: 'Inactive', count: inactiveCount },
-            ].map(filter => (
-              <button
-                key={filter.value}
-                className={statusFilter === filter.value ? 'active' : ''}
-                onClick={() => setStatusFilter(filter.value)}
-              >
-                {filter.label}
-                <span>{filter.count}</span>
-              </button>
-            ))}
-          </div>
         </div>
 
-        <div className="clients-results">
-          Showing <strong>{filteredClients.length}</strong> of {clients.length} clients
-        </div>
-
-        <div className="clients-table-wrapper">
-          {loading ? (
-            <div className="clients-message">Loading clients...</div>
-          ) : filteredClients.length === 0 ? (
-            <div className="clients-message">
-              <div className="clients-empty-icon">♙</div>
-              <strong>No clients found</strong>
-              <p>
-                {search
-                  ? 'Try changing your search.'
-                  : 'There are no clients in this category yet.'}
-              </p>
-            </div>
-          ) : (
-            <table className="clients-table">
-              <thead>
-                <tr>
-                  <th>CLIENT</th>
-                  <th>EMAIL ADDRESS</th>
-                  <th>PHONE</th>
-                  <th>GENDER</th>
-                  <th>STATUS</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredClients.map(client => (
-                  <tr key={client.id}>
-                    <td>
-                      <div className="client-name-cell">
-                        <div className="client-table-avatar">
-                          {initials(client.fullName)}
-                        </div>
-                        <strong>{client.fullName || 'Unnamed Client'}</strong>
-                      </div>
-                    </td>
-
-                    <td>{client.email || '—'}</td>
-                    <td>{client.phone || '—'}</td>
-                    <td>{client.gender || '—'}</td>
-
-                    <td>
-                      <span className={`client-status-badge ${
-                        client.status === 'ACTIVE' ? 'status-active' : 'status-inactive'
-                      }`}>
-                        <span className="status-dot" />
-                        {client.status === 'ACTIVE' ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-
-                    <td>
-                      <div className="client-actions">
-                        <button
-                          className="edit-client-button"
-                          onClick={() => openEditForm(client)}
-                        >
-                          Edit
-                        </button>
-
-                        {client.status === 'ACTIVE' ? (
-                          <button
-                            className="delete-client-button"
-                            onClick={() => handleDeactivate(client)}
-                          >
-                            Deactivate
-                          </button>
-                        ) : (
-                          <button
-                            className="reactivate-client-button"
-                            onClick={() => handleReactivate(client)}
-                          >
-                            Reactivate
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-
-      {showForm && (
-        <div
-          className="client-modal-overlay"
-          onMouseDown={event => {
-            if (event.target === event.currentTarget && !saving) {
-              setShowForm(false)
+        {loading ? (
+          <LoadingState message="Loading clients..." rows={5} />
+        ) : filteredClients.length === 0 ? (
+          <EmptyState
+            icon={<ClientsIcon size={22} />}
+            title="No clients found"
+            description={
+              search
+                ? 'Try changing your search query or status filter.'
+                : 'There are no clients in this category yet.'
             }
-          }}
-        >
-          <form className="client-form" onSubmit={handleSubmit}>
-            <div className="client-form-header">
-              <div>
-                <span className="clients-eyebrow">
-                  {editingId ? 'CLIENT INFORMATION' : 'NEW REGISTRATION'}
-                </span>
-                <h2>{editingId ? 'Edit Client' : 'Add New Client'}</h2>
-                <p>
-                  {editingId
-                    ? 'Update the client information below.'
-                    : 'An account activation invitation will be sent by email.'}
-                </p>
+            action={
+              !search && (
+                <button
+                  type="button"
+                  className="ff-btn ff-btn-primary"
+                  onClick={openAddForm}
+                >
+                  <PlusIcon size={15} />
+                  Add First Client
+                </button>
+              )
+            }
+          />
+        ) : (
+          <>
+            <div className="ff-table-wrap">
+              <table className="ff-table">
+                <thead>
+                  <tr>
+                    <th>
+                      <button
+                        type="button"
+                        className="ff-th-sort"
+                        onClick={() => setSortAsc((prev) => !prev)}
+                      >
+                        Client
+                        <SortIcon size={13} />
+                      </button>
+                    </th>
+                    <th>Email Address</th>
+                    <th>Phone</th>
+                    <th>Gender</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {paginatedClients.map((client) => (
+                    <tr key={client.id}>
+                      <td>
+                        <div className="ff-cell-primary">
+                          <div className="ff-avatar-badge">
+                            {initials(client.fullName)}
+                          </div>
+                          <div>
+                            <strong>{client.fullName || 'Unnamed Client'}</strong>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{client.email || '—'}</td>
+                      <td>{client.phone || '—'}</td>
+                      <td>{client.gender || '—'}</td>
+                      <td>
+                        <StatusBadge
+                          status={client.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE'}
+                          label={client.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+                        />
+                      </td>
+                      <td>
+                        <div className="ff-row-actions">
+                          <button
+                            type="button"
+                            className="ff-btn ff-btn-ghost ff-btn-sm"
+                            onClick={() => setDetailClient(client)}
+                            title="View profile"
+                          >
+                            <EyeIcon size={14} />
+                            View
+                          </button>
+
+                          <button
+                            type="button"
+                            className="ff-btn ff-btn-secondary ff-btn-sm"
+                            onClick={() => openEditForm(client)}
+                          >
+                            <EditIcon size={14} />
+                            Edit
+                          </button>
+
+                          {client.status === 'ACTIVE' ? (
+                            <button
+                              type="button"
+                              className="ff-btn ff-btn-danger-outline ff-btn-sm"
+                              onClick={() =>
+                                setConfirmState({ type: 'deactivate', client })
+                              }
+                            >
+                              Deactivate
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="ff-btn ff-btn-soft ff-btn-sm"
+                              onClick={() =>
+                                setConfirmState({ type: 'reactivate', client })
+                              }
+                            >
+                              Reactivate
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination
+              currentPage={page}
+              totalItems={filteredClients.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          </>
+        )}
+      </Card>
+
+      {/* Add / Edit Client Modal */}
+      <Modal
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        eyebrow={editingId ? 'Client Information' : 'New Registration'}
+        title={editingId ? 'Edit Client' : 'Add New Client'}
+        subtitle={
+          editingId
+            ? 'Update the client profile details below.'
+            : 'An account activation invitation will be sent by email.'
+        }
+        size="lg"
+        busy={saving}
+      >
+        <form onSubmit={handleSubmit}>
+          <div className="ff-form-grid">
+            <div className="ff-field">
+              <label htmlFor="client-fullName">Full Name *</label>
+              <input
+                id="client-fullName"
+                className="ff-input"
+                name="fullName"
+                value={form.fullName}
+                onChange={handleChange}
+                maxLength={150}
+                placeholder="Enter full name"
+                required
+              />
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="client-email">Email Address *</label>
+              <input
+                id="client-email"
+                className="ff-input"
+                type="email"
+                name="email"
+                value={form.email}
+                onChange={handleChange}
+                maxLength={255}
+                placeholder="name@example.com"
+                required
+              />
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="client-phone">Phone Number</label>
+              <input
+                id="client-phone"
+                className="ff-input"
+                name="phone"
+                value={form.phone}
+                onChange={handleChange}
+                placeholder="10 to 15 digits"
+                pattern="[+]?[0-9]{10,15}"
+                title="Enter 10 to 15 digits, optionally starting with +"
+              />
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="client-dob">Date of Birth</label>
+              <input
+                id="client-dob"
+                className="ff-input"
+                type="date"
+                name="dateOfBirth"
+                value={form.dateOfBirth}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="client-gender">Gender</label>
+              <select
+                id="client-gender"
+                className="ff-select"
+                name="gender"
+                value={form.gender}
+                onChange={handleChange}
+              >
+                <option value="">Select gender</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="client-emgName">Emergency Contact Name</label>
+              <input
+                id="client-emgName"
+                className="ff-input"
+                name="emergencyContactName"
+                value={form.emergencyContactName}
+                onChange={handleChange}
+                maxLength={150}
+                placeholder="Contact person's name"
+              />
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="client-emgPhone">Emergency Contact Phone</label>
+              <input
+                id="client-emgPhone"
+                className="ff-input"
+                name="emergencyContactPhone"
+                value={form.emergencyContactPhone}
+                onChange={handleChange}
+                placeholder="10 to 15 digits"
+                pattern="[+]?[0-9]{10,15}"
+                title="Enter 10 to 15 digits, optionally starting with +"
+              />
+            </div>
+
+            <div className="ff-field span-full">
+              <label htmlFor="client-address">Address</label>
+              <textarea
+                id="client-address"
+                className="ff-textarea"
+                name="address"
+                value={form.address}
+                onChange={handleChange}
+                maxLength={500}
+                rows={2}
+                placeholder="Enter residential address"
+              />
+            </div>
+
+            <div className="ff-field span-full">
+              <label htmlFor="client-notes">Notes</label>
+              <textarea
+                id="client-notes"
+                className="ff-textarea"
+                name="notes"
+                value={form.notes}
+                onChange={handleChange}
+                maxLength={2000}
+                rows={3}
+                placeholder="Additional information..."
+              />
+            </div>
+          </div>
+
+          {formError && (
+            <div style={{ marginTop: '14px' }}>
+              <AlertBanner type="error" message={formError} />
+            </div>
+          )}
+
+          <div className="ff-form-actions">
+            <button
+              type="button"
+              className="ff-btn ff-btn-ghost"
+              onClick={() => setShowForm(false)}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="ff-btn ff-btn-primary"
+              disabled={saving}
+            >
+              {saving
+                ? 'Saving...'
+                : editingId
+                  ? 'Save Changes'
+                  : 'Create Client'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Client Detail Drawer */}
+      <Drawer
+        open={Boolean(detailClient)}
+        onClose={() => setDetailClient(null)}
+        eyebrow="CLIENT PROFILE"
+        title={detailClient?.fullName || 'Client Details'}
+        subtitle={detailClient?.email || ''}
+        footer={
+          detailClient && (
+            <>
+              <button
+                type="button"
+                className="ff-btn ff-btn-secondary"
+                onClick={() => openEditForm(detailClient)}
+              >
+                <EditIcon size={15} />
+                Edit Profile
+              </button>
+              {detailClient.status === 'ACTIVE' ? (
+                <button
+                  type="button"
+                  className="ff-btn ff-btn-danger-outline"
+                  onClick={() =>
+                    setConfirmState({ type: 'deactivate', client: detailClient })
+                  }
+                >
+                  Deactivate
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ff-btn ff-btn-primary"
+                  onClick={() =>
+                    setConfirmState({ type: 'reactivate', client: detailClient })
+                  }
+                >
+                  Reactivate
+                </button>
+              )}
+            </>
+          )
+        }
+      >
+        {detailClient && (
+          <>
+            <div className="ff-list-row" style={{ paddingTop: 0 }}>
+              <div
+                className="ff-avatar-badge"
+                style={{ width: '48px', height: '48px', fontSize: '17px' }}
+              >
+                {initials(detailClient.fullName)}
               </div>
-
-              <button
-                type="button"
-                className="close-client-form"
-                onClick={() => setShowForm(false)}
-                disabled={saving}
-                aria-label="Close form"
-              >
-                ×
-              </button>
+              <div className="ff-list-main">
+                <strong>{detailClient.fullName}</strong>
+                <span>{detailClient.email}</span>
+              </div>
+              <StatusBadge
+                status={detailClient.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE'}
+                label={detailClient.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+              />
             </div>
 
-            <div className="client-form-grid">
-              <label>
-                Full Name *
-                <input
-                  name="fullName"
-                  value={form.fullName}
-                  onChange={handleChange}
-                  maxLength="150"
-                  placeholder="Enter full name"
-                  required
-                />
-              </label>
-
-              <label>
-                Email Address *
-                <input
-                  type="email"
-                  name="email"
-                  value={form.email}
-                  onChange={handleChange}
-                  maxLength="255"
-                  placeholder="name@example.com"
-                  required
-                />
-              </label>
-
-              <label>
-                Phone Number
-                <input
-                  name="phone"
-                  value={form.phone}
-                  onChange={handleChange}
-                  placeholder="10 to 15 digits"
-                  pattern="[+]?[0-9]{10,15}"
-                  title="Enter 10 to 15 digits, optionally starting with +"
-                />
-              </label>
-
-              <label>
-                Date of Birth
-                <input
-                  type="date"
-                  name="dateOfBirth"
-                  value={form.dateOfBirth}
-                  onChange={handleChange}
-                />
-              </label>
-
-              <label>
-                Gender
-                <select name="gender" value={form.gender} onChange={handleChange}>
-                  <option value="">Select gender</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
-              </label>
-
-              <label>
-                Emergency Contact Name
-                <input
-                  name="emergencyContactName"
-                  value={form.emergencyContactName}
-                  onChange={handleChange}
-                  maxLength="150"
-                  placeholder="Contact person's name"
-                />
-              </label>
-
-              <label>
-                Emergency Contact Phone
-                <input
-                  name="emergencyContactPhone"
-                  value={form.emergencyContactPhone}
-                  onChange={handleChange}
-                  placeholder="10 to 15 digits"
-                  pattern="[+]?[0-9]{10,15}"
-                  title="Enter 10 to 15 digits, optionally starting with +"
-                />
-              </label>
-
-              <label className="client-address-field">
-                Address
-                <textarea
-                  name="address"
-                  value={form.address}
-                  onChange={handleChange}
-                  maxLength="500"
-                  rows="2"
-                  placeholder="Enter residential address"
-                />
-              </label>
-
-              <label className="client-address-field">
-                Notes
-                <textarea
-                  name="notes"
-                  value={form.notes}
-                  onChange={handleChange}
-                  maxLength="2000"
-                  rows="3"
-                  placeholder="Additional information..."
-                />
-              </label>
+            <div className="ff-detail-grid">
+              <div className="ff-detail-item">
+                <span>Phone</span>
+                <strong>{detailClient.phone || '—'}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Gender</span>
+                <strong>{detailClient.gender || '—'}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Date of Birth</span>
+                <strong>{detailClient.dateOfBirth || '—'}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Registered On</span>
+                <strong>
+                  {detailClient.createdAt
+                    ? new Date(detailClient.createdAt).toLocaleDateString('en-IN')
+                    : '—'}
+                </strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Emergency Contact</span>
+                <strong>{detailClient.emergencyContactName || '—'}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Emergency Phone</span>
+                <strong>{detailClient.emergencyContactPhone || '—'}</strong>
+              </div>
+              <div className="ff-detail-item span-full">
+                <span>Address</span>
+                <strong>{detailClient.address || 'Not provided'}</strong>
+              </div>
+              <div className="ff-detail-item span-full">
+                <span>Notes</span>
+                <strong>{detailClient.notes || 'No notes added'}</strong>
+              </div>
             </div>
+          </>
+        )}
+      </Drawer>
 
-            {error && <div className="clients-error">{error}</div>}
-
-            <div className="client-form-actions">
-              <button
-                type="button"
-                className="cancel-client-button"
-                onClick={() => setShowForm(false)}
-                disabled={saving}
-              >
-                Cancel
-              </button>
-
-              <button
-                type="submit"
-                className="add-client-button"
-                disabled={saving}
-              >
-                {saving
-                  ? 'Saving...'
-                  : editingId
-                    ? 'Save Changes'
-                    : 'Create Client'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-    </section>
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={
+          confirmState?.type === 'deactivate'
+            ? 'Deactivate Client'
+            : 'Reactivate Client'
+        }
+        message={
+          confirmState?.type === 'deactivate'
+            ? `Are you sure you want to deactivate ${confirmState?.client?.fullName}?`
+            : `Are you sure you want to reactivate ${confirmState?.client?.fullName}?`
+        }
+        confirmLabel={
+          confirmState?.type === 'deactivate' ? 'Deactivate' : 'Reactivate'
+        }
+        tone={confirmState?.type === 'deactivate' ? 'danger' : 'primary'}
+        loading={confirming}
+        onConfirm={executeStatusAction}
+        onCancel={() => setConfirmState(null)}
+      />
+    </div>
   )
 }
 
