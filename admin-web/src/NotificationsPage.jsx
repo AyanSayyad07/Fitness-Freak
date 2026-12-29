@@ -48,6 +48,7 @@ function NotificationsPage({ credentials, onToast }) {
   const [selectedClients, setSelectedClients] = useState([])
   const [sendToAll, setSendToAll] = useState(true)
   const [search, setSearch] = useState('')
+  const [historySearch, setHistorySearch] = useState('')
   const [historyFilter, setHistoryFilter] = useState('ALL')
   const [page, setPage] = useState(1)
   const [title, setTitle] = useState('')
@@ -125,14 +126,23 @@ function NotificationsPage({ credentials, onToast }) {
   const failedCount = history.filter((item) => item.emailStatus === 'FAILED').length
 
   const filteredHistory = useMemo(() => {
-    if (historyFilter === 'UNREAD') {
-      return history.filter((item) => !item.read)
-    }
-    if (historyFilter === 'FAILED') {
-      return history.filter((item) => item.emailStatus === 'FAILED')
-    }
-    return history
-  }, [history, historyFilter])
+    const term = historySearch.trim().toLowerCase()
+    return history.filter((item) => {
+      const matchesStatus =
+        historyFilter === 'ALL' ||
+        (historyFilter === 'UNREAD' && !item.read) ||
+        (historyFilter === 'FAILED' && item.emailStatus === 'FAILED')
+
+      const matchesSearch =
+        !term ||
+        (item.title || '').toLowerCase().includes(term) ||
+        (item.message || '').toLowerCase().includes(term) ||
+        (item.recipientName || '').toLowerCase().includes(term) ||
+        (item.recipientEmail || '').toLowerCase().includes(term)
+
+      return matchesStatus && matchesSearch
+    })
+  }, [history, historyFilter, historySearch])
 
   const totalPages = Math.max(1, Math.ceil(filteredHistory.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
@@ -517,21 +527,32 @@ function NotificationsPage({ credentials, onToast }) {
         eyebrow="Activity"
         title="Announcement History"
         subtitle="Review sent messages and their individual delivery status."
-        headerRight={
-          <FilterPills
-            value={historyFilter}
-            onChange={(value) => {
-              setHistoryFilter(value)
-              setPage(1)
-            }}
-            options={[
-              { value: 'ALL', label: 'All', count: history.length },
-              { value: 'UNREAD', label: 'Unread', count: unreadCount },
-              { value: 'FAILED', label: 'Failed Email', count: failedCount },
-            ]}
-          />
-        }
       >
+        <div className="ff-toolbar">
+          <div className="ff-toolbar-left">
+            <SearchInput
+              value={historySearch}
+              onChange={(value) => {
+                setHistorySearch(value)
+                setPage(1)
+              }}
+              placeholder="Search title, message or recipient..."
+            />
+            <FilterPills
+              value={historyFilter}
+              onChange={(value) => {
+                setHistoryFilter(value)
+                setPage(1)
+              }}
+              options={[
+                { value: 'ALL', label: 'All', count: history.length },
+                { value: 'UNREAD', label: 'Unread', count: unreadCount },
+                { value: 'FAILED', label: 'Failed Email', count: failedCount },
+              ]}
+            />
+          </div>
+        </div>
+
         {filteredHistory.length === 0 ? (
           <EmptyState
             icon={<MailIcon size={22} />}

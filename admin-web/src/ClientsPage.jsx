@@ -5,12 +5,16 @@ import {
   updateClient,
   deleteClient,
   reactivateClient,
+  resendClientInvitation,
+  getClientMemberships,
+  getPayments,
 } from './services/api'
 import {
   CheckCircleIcon,
   ClientsIcon,
   EditIcon,
   EyeIcon,
+  MailIcon,
   PlusIcon,
   RefreshIcon,
   SortIcon,
@@ -45,7 +49,17 @@ const emptyForm = {
 
 const PAGE_SIZE = 10
 
-function ClientsPage({ credentials, onToast }) {
+function formatCurrency(amount) {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 2,
+  }).format(amount || 0)
+}
+
+function ClientsPage({ credentials, currentUser, onToast }) {
+  const isOwner = !currentUser || currentUser.role === 'OWNER'
+
   const [clients, setClients] = useState([])
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
@@ -56,7 +70,11 @@ function ClientsPage({ credentials, onToast }) {
   const [editingId, setEditingId] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [detailClient, setDetailClient] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailMemberships, setDetailMemberships] = useState([])
+  const [detailPayments, setDetailPayments] = useState([])
   const [confirmState, setConfirmState] = useState(null)
+  const [resendingId, setResendingId] = useState(null)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -98,6 +116,30 @@ function ClientsPage({ credentials, onToast }) {
       active = false
     }
   }, [credentials])
+
+  async function openClientDetail(client) {
+    setDetailClient(client)
+    setDetailLoading(true)
+    setDetailMemberships([])
+    setDetailPayments([])
+
+    try {
+      const [mems, pays] = await Promise.all([
+        getClientMemberships(credentials, client.id),
+        getPayments(credentials),
+      ])
+      setDetailMemberships(Array.isArray(mems) ? mems : [])
+      setDetailPayments(
+        Array.isArray(pays)
+          ? pays.filter((p) => String(p.clientId) === String(client.id))
+          : []
+      )
+    } catch {
+      // Non-fatal: still display basic profile info
+    } finally {
+      setDetailLoading(false)
+    }
+  }
 
   function openAddForm() {
     setForm(emptyForm)
@@ -170,6 +212,22 @@ function ClientsPage({ credentials, onToast }) {
       setFormError(err.message || 'Unable to save client.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handleResendInvite(client) {
+    setResendingId(client.id)
+    setError('')
+    setSuccess('')
+    try {
+      await resendClientInvitation(credentials, client.id)
+      const msg = `Activation invitation resent to ${client.email}.`
+      setSuccess(msg)
+      onToast?.(msg, 'success')
+    } catch (err) {
+      setError(err.message || 'Unable to resend invitation.')
+    } finally {
+      setResendingId(null)
     }
   }
 
@@ -388,7 +446,7 @@ function ClientsPage({ credentials, onToast }) {
                     </th>
                     <th>Email Address</th>
                     <th>Phone</th>
-                    <th>Gender</th>
+                    <th>Account</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -404,12 +462,28 @@ function ClientsPage({ credentials, onToast }) {
                           </div>
                           <div>
                             <strong>{client.fullName || 'Unnamed Client'}</strong>
+                            {client.gender && (
+                              <span className="ff-cell-sub">{client.gender}</span>
+                            )}
                           </div>
                         </div>
                       </td>
                       <td>{client.email || '—'}</td>
                       <td>{client.phone || '—'}</td>
-                      <td>{client.gender || '—'}</td>
+                      <td>
+                        {client.userStatus ? (
+                          <StatusBadge
+                            status={client.userStatus}
+                            label={
+                              client.userStatus === 'PENDING'
+                                ? 'Invite Pending'
+                                : 'Activated'
+                            }
+                          />
+                        ) : (
+                          '—'
+                        )}
+                      </td>
                       <td>
                         <StatusBadge
                           status={client.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE'}
@@ -421,8 +495,8 @@ function ClientsPage({ credentials, onToast }) {
                           <button
                             type="button"
                             className="ff-btn ff-btn-ghost ff-btn-sm"
-                            onClick={() => setDetailClient(client)}
-                            title="View profile"
+                            onClick={() => openClientDetail(client)}
+                            title="View profile & history"
                           >
                             <EyeIcon size={14} />
                             View
@@ -437,16 +511,33 @@ function ClientsPage({ credentials, onToast }) {
                             Edit
                           </button>
 
+                          {client.status === 'ACTIVE' &&
+                            client.userStatus === 'PENDING' && (
+                              <button
+                                type="button"
+                                className="ff-btn ff-btn-soft ff-btn-sm"
+                                onClick={() => handleResendInvite(client)}
+                                disabled={resendingId === client.id}
+                              >
+                                <MailIcon size={13} />
+                                {resendingId === client.id
+                                  ? 'Sending...'
+                                  : 'Resend Invite'}
+                              </button>
+                            )}
+
                           {client.status === 'ACTIVE' ? (
-                            <button
-                              type="button"
-                              className="ff-btn ff-btn-danger-outline ff-btn-sm"
-                              onClick={() =>
-                                setConfirmState({ type: 'deactivate', client })
-                              }
-                            >
-                              Deactivate
-                            </button>
+                            isOwner && (
+                              <button
+                                type="button"
+                                className="ff-btn ff-btn-danger-outline ff-btn-sm"
+                                onClick={() =>
+                                  setConfirmState({ type: 'deactivate', client })
+                                }
+                              >
+                                Deactivate
+                              </button>
+                            )
                           ) : (
                             <button
                               type="button"
@@ -649,7 +740,7 @@ function ClientsPage({ credentials, onToast }) {
         </form>
       </Modal>
 
-      {/* Client Detail Drawer */}
+      {/* Client Detail Drawer with Membership & Payment History */}
       <Drawer
         open={Boolean(detailClient)}
         onClose={() => setDetailClient(null)}
@@ -659,6 +750,20 @@ function ClientsPage({ credentials, onToast }) {
         footer={
           detailClient && (
             <>
+              {detailClient.status === 'ACTIVE' &&
+                detailClient.userStatus === 'PENDING' && (
+                  <button
+                    type="button"
+                    className="ff-btn ff-btn-soft"
+                    onClick={() => handleResendInvite(detailClient)}
+                    disabled={resendingId === detailClient.id}
+                  >
+                    <MailIcon size={15} />
+                    {resendingId === detailClient.id
+                      ? 'Sending...'
+                      : 'Resend Invite'}
+                  </button>
+                )}
               <button
                 type="button"
                 className="ff-btn ff-btn-secondary"
@@ -668,15 +773,17 @@ function ClientsPage({ credentials, onToast }) {
                 Edit Profile
               </button>
               {detailClient.status === 'ACTIVE' ? (
-                <button
-                  type="button"
-                  className="ff-btn ff-btn-danger-outline"
-                  onClick={() =>
-                    setConfirmState({ type: 'deactivate', client: detailClient })
-                  }
-                >
-                  Deactivate
-                </button>
+                isOwner && (
+                  <button
+                    type="button"
+                    className="ff-btn ff-btn-danger-outline"
+                    onClick={() =>
+                      setConfirmState({ type: 'deactivate', client: detailClient })
+                    }
+                  >
+                    Deactivate
+                  </button>
+                )
               ) : (
                 <button
                   type="button"
@@ -717,20 +824,20 @@ function ClientsPage({ credentials, onToast }) {
                 <strong>{detailClient.phone || '—'}</strong>
               </div>
               <div className="ff-detail-item">
+                <span>Account Login</span>
+                <strong>
+                  {detailClient.userStatus === 'PENDING'
+                    ? 'Invitation Pending'
+                    : detailClient.userStatus || '—'}
+                </strong>
+              </div>
+              <div className="ff-detail-item">
                 <span>Gender</span>
                 <strong>{detailClient.gender || '—'}</strong>
               </div>
               <div className="ff-detail-item">
                 <span>Date of Birth</span>
                 <strong>{detailClient.dateOfBirth || '—'}</strong>
-              </div>
-              <div className="ff-detail-item">
-                <span>Registered On</span>
-                <strong>
-                  {detailClient.createdAt
-                    ? new Date(detailClient.createdAt).toLocaleDateString('en-IN')
-                    : '—'}
-                </strong>
               </div>
               <div className="ff-detail-item">
                 <span>Emergency Contact</span>
@@ -747,6 +854,77 @@ function ClientsPage({ credentials, onToast }) {
               <div className="ff-detail-item span-full">
                 <span>Notes</span>
                 <strong>{detailClient.notes || 'No notes added'}</strong>
+              </div>
+            </div>
+
+            <div className="ff-card" style={{ boxShadow: 'none' }}>
+              <div className="ff-card-header" style={{ padding: '12px 14px' }}>
+                <div className="ff-card-heading">
+                  <h3>Memberships ({detailMemberships.length})</h3>
+                </div>
+              </div>
+              <div className="ff-card-body" style={{ padding: '10px 14px' }}>
+                {detailLoading ? (
+                  <LoadingState message="Loading memberships..." rows={2} />
+                ) : detailMemberships.length === 0 ? (
+                  <p className="ff-field-hint" style={{ margin: 0 }}>
+                    No memberships assigned yet.
+                  </p>
+                ) : (
+                  <div className="ff-list">
+                    {detailMemberships.map((m) => (
+                      <div className="ff-list-row" key={m.id}>
+                        <div className="ff-list-main">
+                          <strong>{m.planName}</strong>
+                          <span>
+                            {m.startDate} → {m.endDate}
+                          </span>
+                        </div>
+                        <div className="ff-list-right">
+                          <StatusBadge status={m.status} />
+                          <small>
+                            Paid {formatCurrency(m.paidAmount)} /{' '}
+                            {formatCurrency(m.totalAmount)}
+                          </small>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="ff-card" style={{ boxShadow: 'none' }}>
+              <div className="ff-card-header" style={{ padding: '12px 14px' }}>
+                <div className="ff-card-heading">
+                  <h3>Payment History ({detailPayments.length})</h3>
+                </div>
+              </div>
+              <div className="ff-card-body" style={{ padding: '10px 14px' }}>
+                {detailLoading ? (
+                  <LoadingState message="Loading payments..." rows={2} />
+                ) : detailPayments.length === 0 ? (
+                  <p className="ff-field-hint" style={{ margin: 0 }}>
+                    No payment records for this client yet.
+                  </p>
+                ) : (
+                  <div className="ff-list">
+                    {detailPayments.map((p) => (
+                      <div className="ff-list-row" key={p.id}>
+                        <div className="ff-list-main">
+                          <strong>{formatCurrency(p.amount)}</strong>
+                          <span>
+                            {p.paymentMethod} ·{' '}
+                            {p.paymentDate
+                              ? new Date(p.paymentDate).toLocaleDateString('en-IN')
+                              : '—'}
+                          </span>
+                        </div>
+                        <StatusBadge status={p.paymentStatus} />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </>

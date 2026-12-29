@@ -4,12 +4,17 @@ import {
   createYogaBatch,
   updateYogaBatch,
   deactivateYogaBatch,
+  activateYogaBatch,
   getYogaSessions,
   createYogaSession,
   cancelYogaSession,
   completeYogaSession,
   getYogaBookings,
+  createYogaBooking,
   cancelYogaBooking,
+  attendYogaBooking,
+  noShowYogaBooking,
+  getClients,
   getStaff,
 } from './services/api'
 import {
@@ -26,6 +31,7 @@ import {
   ConfirmDialog,
   EmptyState,
   LoadingState,
+  Modal,
   PageHeader,
   Pagination,
   SearchInput,
@@ -36,11 +42,9 @@ import {
 const PAGE_SIZE = 10
 
 function getToday() {
-  const date = new Date()
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return new Date().toLocaleDateString('en-CA', {
+    timeZone: 'Asia/Kolkata',
+  })
 }
 
 function formatDate(value) {
@@ -56,13 +60,16 @@ function formatTime(value) {
   })
 }
 
-function YogaPage({ credentials, onToast }) {
+function YogaPage({ credentials, currentUser, onToast }) {
+  const isOwner = !currentUser || currentUser.role === 'OWNER'
+
   const [activeTab, setActiveTab] = useState('Batches')
   const [batches, setBatches] = useState([])
   const [sessions, setSessions] = useState([])
   const [bookings, setBookings] = useState([])
+  const [clients, setClients] = useState([])
   const [staff, setStaff] = useState([])
-  const [staffLoading, setStaffLoading] = useState(true)
+  const [staffLoading, setStaffLoading] = useState(isOwner)
   const [staffError, setStaffError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -72,6 +79,11 @@ function YogaPage({ credentials, onToast }) {
   const [page, setPage] = useState(1)
   const [confirmState, setConfirmState] = useState(null)
   const [confirming, setConfirming] = useState(false)
+  const [bookingLoadingId, setBookingLoadingId] = useState(null)
+
+  const [showBookModal, setShowBookModal] = useState(false)
+  const [bookingForm, setBookingForm] = useState({ sessionId: '', clientId: '' })
+  const [bookingError, setBookingError] = useState('')
 
   const [batchForm, setBatchForm] = useState({
     name: '',
@@ -89,16 +101,20 @@ function YogaPage({ credentials, onToast }) {
   })
 
   const fetchYogaData = useCallback(async () => {
-    const [batchData, sessionData, bookingData] = await Promise.all([
+    const [batchData, sessionData, bookingData, clientData] = await Promise.all([
       getYogaBatches(credentials),
       getYogaSessions(credentials),
       getYogaBookings(credentials),
+      getClients(credentials),
     ])
 
     return {
       batches: Array.isArray(batchData) ? batchData : [],
       sessions: Array.isArray(sessionData) ? sessionData : [],
       bookings: Array.isArray(bookingData) ? bookingData : [],
+      clients: Array.isArray(clientData)
+        ? clientData.filter((c) => c.status === 'ACTIVE')
+        : [],
     }
   }, [credentials])
 
@@ -112,6 +128,7 @@ function YogaPage({ credentials, onToast }) {
         setBatches(data.batches)
         setSessions(data.sessions)
         setBookings(data.bookings)
+        setClients(data.clients)
       } catch (err) {
         setError(err.message || 'Unable to load yoga data.')
       } finally {
@@ -122,6 +139,14 @@ function YogaPage({ credentials, onToast }) {
   )
 
   const loadStaff = useCallback(async () => {
+    if (!isOwner) {
+      setStaff([])
+      setStaffLoading(false)
+      setStaffError(
+        'Instructor assignment list is available to the OWNER account.'
+      )
+      return
+    }
     setStaffLoading(true)
     setStaffError('')
 
@@ -136,7 +161,7 @@ function YogaPage({ credentials, onToast }) {
     } finally {
       setStaffLoading(false)
     }
-  }, [credentials])
+  }, [credentials, isOwner])
 
   useEffect(() => {
     let active = true
@@ -146,6 +171,7 @@ function YogaPage({ credentials, onToast }) {
         setBatches(data.batches)
         setSessions(data.sessions)
         setBookings(data.bookings)
+        setClients(data.clients)
         setError('')
       })
       .catch((err) => {
@@ -156,27 +182,29 @@ function YogaPage({ credentials, onToast }) {
         if (active) setLoading(false)
       })
 
-    getStaff(credentials)
-      .then((data) => {
-        if (!active) return
-        setStaff(Array.isArray(data) ? data : [])
-        setStaffError('')
-      })
-      .catch(() => {
-        if (!active) return
-        setStaff([])
-        setStaffError(
-          'Staff list is available to the OWNER account only. You can still manage existing batches.'
-        )
-      })
-      .finally(() => {
-        if (active) setStaffLoading(false)
-      })
+    if (isOwner) {
+      getStaff(credentials)
+        .then((data) => {
+          if (!active) return
+          setStaff(Array.isArray(data) ? data : [])
+          setStaffError('')
+        })
+        .catch(() => {
+          if (!active) return
+          setStaff([])
+          setStaffError(
+            'Staff list is available to the OWNER account only. You can still manage existing batches.'
+          )
+        })
+        .finally(() => {
+          if (active) setStaffLoading(false)
+        })
+    }
 
     return () => {
       active = false
     }
-  }, [credentials, fetchYogaData])
+  }, [credentials, fetchYogaData, isOwner])
 
   function updateBatchField(event) {
     const { name, value } = event.target
@@ -188,9 +216,15 @@ function YogaPage({ credentials, onToast }) {
 
   async function handleBatchSubmit(event) {
     event.preventDefault()
-    setSaving(true)
     setError('')
     setMessage('')
+
+    if (batchForm.endTime <= batchForm.startTime) {
+      setError('End time must be after start time.')
+      return
+    }
+
+    setSaving(true)
 
     const batchData = {
       name: batchForm.name.trim(),
@@ -249,6 +283,20 @@ function YogaPage({ credentials, onToast }) {
     })
   }
 
+  async function handleActivateBatch(batchId) {
+    setError('')
+    setMessage('')
+    try {
+      await activateYogaBatch(credentials, batchId)
+      const msg = 'Yoga batch reactivated successfully.'
+      setMessage(msg)
+      onToast?.(msg, 'success')
+      await loadData(false)
+    } catch (err) {
+      setError(err.message || 'Unable to reactivate batch.')
+    }
+  }
+
   async function handleSessionSubmit(event) {
     event.preventDefault()
     setSaving(true)
@@ -280,6 +328,53 @@ function YogaPage({ credentials, onToast }) {
       await loadData(false)
     } catch (err) {
       setError(err.message || 'Unable to update session.')
+    }
+  }
+
+  async function handleCreateBooking(event) {
+    event.preventDefault()
+    setBookingError('')
+    setSaving(true)
+
+    try {
+      await createYogaBooking(credentials, {
+        sessionId: bookingForm.sessionId,
+        clientId: bookingForm.clientId,
+      })
+      setShowBookModal(false)
+      setBookingForm({ sessionId: '', clientId: '' })
+      const msg = 'Yoga booking created successfully.'
+      setMessage(msg)
+      onToast?.(msg, 'success')
+      await loadData(false)
+    } catch (err) {
+      setBookingError(err.message || 'Unable to create yoga booking.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleBookingStatus(bookingId, action) {
+    setBookingLoadingId(`${bookingId}-${action}`)
+    setError('')
+    setMessage('')
+    try {
+      if (action === 'attend') {
+        await attendYogaBooking(credentials, bookingId)
+        const msg = 'Booking marked as attended.'
+        setMessage(msg)
+        onToast?.(msg, 'success')
+      } else {
+        await noShowYogaBooking(credentials, bookingId)
+        const msg = 'Booking marked as no-show.'
+        setMessage(msg)
+        onToast?.(msg, 'success')
+      }
+      await loadData(false)
+    } catch (err) {
+      setError(err.message || 'Unable to update booking status.')
+    } finally {
+      setBookingLoadingId(null)
     }
   }
 
@@ -332,6 +427,16 @@ function YogaPage({ credentials, onToast }) {
   const confirmedBookings = bookings.filter(
     (booking) => booking.status === 'CONFIRMED'
   ).length
+
+  const bookableSessions = useMemo(() => {
+    const now = new Date()
+    return sessions.filter(
+      (s) =>
+        s.status === 'SCHEDULED' &&
+        s.startAt &&
+        new Date(s.startAt) > now
+    )
+  }, [sessions])
 
   const filteredBatches = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -405,18 +510,35 @@ function YogaPage({ credentials, onToast }) {
         title="Yoga Management"
         subtitle="Manage yoga batches, class schedules, and client bookings."
         actions={
-          <button
-            type="button"
-            className="ff-btn ff-btn-secondary"
-            onClick={() => {
-              loadData()
-              loadStaff()
-            }}
-            disabled={loading}
-          >
-            <RefreshIcon size={15} />
-            {loading ? 'Refreshing...' : 'Refresh'}
-          </button>
+          <>
+            <button
+              type="button"
+              className="ff-btn ff-btn-secondary"
+              onClick={() => {
+                loadData()
+                loadStaff()
+              }}
+              disabled={loading}
+            >
+              <RefreshIcon size={15} />
+              {loading ? 'Refreshing...' : 'Refresh'}
+            </button>
+            <button
+              type="button"
+              className="ff-btn ff-btn-primary"
+              onClick={() => {
+                setBookingForm({
+                  sessionId: bookableSessions[0]?.id || '',
+                  clientId: '',
+                })
+                setBookingError('')
+                setShowBookModal(true)
+              }}
+            >
+              <PlusIcon size={16} />
+              Book Client
+            </button>
+          </>
         }
       />
 
@@ -619,7 +741,10 @@ function YogaPage({ credentials, onToast }) {
                 headerRight={
                   <SearchInput
                     value={search}
-                    onChange={setSearch}
+                    onChange={(value) => {
+                      setSearch(value)
+                      setPage(1)
+                    }}
                     placeholder="Search batches..."
                   />
                 }
@@ -680,7 +805,7 @@ function YogaPage({ credentials, onToast }) {
                                     <EditIcon size={14} />
                                     Edit
                                   </button>
-                                  {batch.active && (
+                                  {batch.active ? (
                                     <button
                                       type="button"
                                       className="ff-btn ff-btn-danger-outline ff-btn-sm"
@@ -695,6 +820,14 @@ function YogaPage({ credentials, onToast }) {
                                       }
                                     >
                                       Deactivate
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="ff-btn ff-btn-soft ff-btn-sm"
+                                      onClick={() => handleActivateBatch(batch.id)}
+                                    >
+                                      Activate
                                     </button>
                                   )}
                                 </div>
@@ -795,7 +928,10 @@ function YogaPage({ credentials, onToast }) {
                 headerRight={
                   <SearchInput
                     value={search}
-                    onChange={setSearch}
+                    onChange={(value) => {
+                      setSearch(value)
+                      setPage(1)
+                    }}
                     placeholder="Search sessions..."
                   />
                 }
@@ -892,11 +1028,14 @@ function YogaPage({ credentials, onToast }) {
           {activeTab === 'Bookings' && (
             <Card
               title="Yoga Bookings"
-              subtitle="View client bookings and manage their status."
+              subtitle="Book clients into upcoming sessions and manage attendance status."
               headerRight={
                 <SearchInput
                   value={search}
-                  onChange={setSearch}
+                  onChange={(value) => {
+                    setSearch(value)
+                    setPage(1)
+                  }}
                   placeholder="Search client or batch..."
                 />
               }
@@ -941,22 +1080,49 @@ function YogaPage({ credentials, onToast }) {
                             <td>{formatDate(booking.bookedAt)}</td>
                             <td>
                               {booking.status === 'CONFIRMED' ? (
-                                <button
-                                  type="button"
-                                  className="ff-btn ff-btn-danger-outline ff-btn-sm"
-                                  onClick={() =>
-                                    setConfirmState({
-                                      type: 'cancel-booking',
-                                      id: booking.id,
-                                      title: 'Cancel Booking',
-                                      message:
-                                        'Are you sure you want to cancel this booking?',
-                                      confirmLabel: 'Cancel Booking',
-                                    })
-                                  }
-                                >
-                                  Cancel Booking
-                                </button>
+                                <div className="ff-row-actions">
+                                  <button
+                                    type="button"
+                                    className="ff-btn ff-btn-soft ff-btn-sm"
+                                    disabled={Boolean(bookingLoadingId)}
+                                    onClick={() =>
+                                      handleBookingStatus(booking.id, 'attend')
+                                    }
+                                  >
+                                    {bookingLoadingId === `${booking.id}-attend`
+                                      ? '...'
+                                      : 'Attended'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="ff-btn ff-btn-secondary ff-btn-sm"
+                                    disabled={Boolean(bookingLoadingId)}
+                                    onClick={() =>
+                                      handleBookingStatus(booking.id, 'no-show')
+                                    }
+                                  >
+                                    {bookingLoadingId === `${booking.id}-no-show`
+                                      ? '...'
+                                      : 'No-show'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="ff-btn ff-btn-danger-outline ff-btn-sm"
+                                    disabled={Boolean(bookingLoadingId)}
+                                    onClick={() =>
+                                      setConfirmState({
+                                        type: 'cancel-booking',
+                                        id: booking.id,
+                                        title: 'Cancel Booking',
+                                        message:
+                                          'Are you sure you want to cancel this booking?',
+                                        confirmLabel: 'Cancel Booking',
+                                      })
+                                    }
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
                               ) : (
                                 <span className="ff-cell-sub">No actions</span>
                               )}
@@ -979,6 +1145,90 @@ function YogaPage({ credentials, onToast }) {
           )}
         </>
       )}
+
+      {/* Book Client into Yoga Session Modal */}
+      <Modal
+        open={showBookModal}
+        onClose={() => setShowBookModal(false)}
+        eyebrow="Yoga Booking"
+        title="Book Client into Yoga Session"
+        subtitle="Client must hold an active Yoga or Combined membership covering the session date."
+        size="md"
+        busy={saving}
+      >
+        <form onSubmit={handleCreateBooking}>
+          <div className="ff-form-grid" style={{ gridTemplateColumns: '1fr' }}>
+            <div className="ff-field">
+              <label htmlFor="book-session">Upcoming Scheduled Session *</label>
+              <select
+                id="book-session"
+                className="ff-select"
+                value={bookingForm.sessionId}
+                onChange={(e) =>
+                  setBookingForm({ ...bookingForm, sessionId: e.target.value })
+                }
+                required
+              >
+                <option value="">Select a scheduled session</option>
+                {bookableSessions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.batchName} — {formatDate(s.sessionDate)} ({formatTime(s.startAt)})
+                  </option>
+                ))}
+              </select>
+              {bookableSessions.length === 0 && (
+                <span className="ff-field-hint">
+                  No upcoming future sessions available. Schedule one under the Sessions tab first.
+                </span>
+              )}
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="book-client">Client *</label>
+              <select
+                id="book-client"
+                className="ff-select"
+                value={bookingForm.clientId}
+                onChange={(e) =>
+                  setBookingForm({ ...bookingForm, clientId: e.target.value })
+                }
+                required
+              >
+                <option value="">Select an active client</option>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.fullName} — {c.email}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {bookingError && (
+            <div style={{ marginTop: '14px' }}>
+              <AlertBanner type="error" message={bookingError} />
+            </div>
+          )}
+
+          <div className="ff-form-actions">
+            <button
+              type="button"
+              className="ff-btn ff-btn-ghost"
+              onClick={() => setShowBookModal(false)}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="ff-btn ff-btn-primary"
+              disabled={saving || bookableSessions.length === 0}
+            >
+              {saving ? 'Booking...' : 'Confirm Booking'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(confirmState)}

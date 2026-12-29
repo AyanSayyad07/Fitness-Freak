@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getLeads,
+  createLead,
   getStaff,
   updateLeadStatus,
+  updateLeadFollowUp,
   assignLeadToStaff,
 } from './services/api'
 import {
@@ -10,6 +12,7 @@ import {
   EyeIcon,
   LeadsIcon,
   PhoneIcon,
+  PlusIcon,
   RefreshIcon,
 } from './components/Icons'
 import {
@@ -20,6 +23,7 @@ import {
   ErrorState,
   FilterPills,
   LoadingState,
+  Modal,
   PageHeader,
   Pagination,
   SearchInput,
@@ -29,7 +33,26 @@ import {
 
 const PAGE_SIZE = 10
 
-function LeadsPage({ credentials, onToast }) {
+const emptyLeadForm = {
+  fullName: '',
+  phone: '',
+  email: '',
+  interestedIn: 'GYM',
+  source: 'Walk-in',
+  notes: '',
+}
+
+function toDatetimeLocal(instantStr) {
+  if (!instantStr) return ''
+  const date = new Date(instantStr)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function LeadsPage({ credentials, currentUser, onToast }) {
+  const isOwner = !currentUser || currentUser.role === 'OWNER'
+
   const [leads, setLeads] = useState([])
   const [staff, setStaff] = useState([])
   const [canAssign, setCanAssign] = useState(false)
@@ -42,7 +65,16 @@ function LeadsPage({ credentials, onToast }) {
   const [updatingId, setUpdatingId] = useState(null)
   const [assigningId, setAssigningId] = useState(null)
   const [updateError, setUpdateError] = useState('')
+
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [leadForm, setLeadForm] = useState(emptyLeadForm)
+  const [savingLead, setSavingLead] = useState(false)
+  const [formError, setFormError] = useState('')
+
   const [selectedLead, setSelectedLead] = useState(null)
+  const [followUpInput, setFollowUpInput] = useState('')
+  const [notesInput, setNotesInput] = useState('')
+  const [savingFollowUp, setSavingFollowUp] = useState(false)
 
   const loadLeads = useCallback(async () => {
     setLoading(true)
@@ -74,25 +106,62 @@ function LeadsPage({ credentials, onToast }) {
         if (active) setLoading(false)
       })
 
-    getStaff(credentials)
-      .then((data) => {
-        if (!active) return
-        const activeStaff = Array.isArray(data)
-          ? data.filter((member) => member.status === 'ACTIVE')
-          : []
-        setStaff(activeStaff)
-        setCanAssign(true)
-      })
-      .catch(() => {
-        if (!active) return
-        setStaff([])
-        setCanAssign(false)
-      })
+    if (isOwner) {
+      getStaff(credentials)
+        .then((data) => {
+          if (!active) return
+          const activeStaff = Array.isArray(data)
+            ? data.filter((member) => member.status === 'ACTIVE')
+            : []
+          setStaff(activeStaff)
+          setCanAssign(true)
+        })
+        .catch(() => {
+          if (!active) return
+          setStaff([])
+          setCanAssign(false)
+        })
+    } else {
+      setStaff([])
+      setCanAssign(false)
+    }
 
     return () => {
       active = false
     }
-  }, [credentials])
+  }, [credentials, isOwner])
+
+  function openLeadDrawer(lead) {
+    setSelectedLead(lead)
+    setFollowUpInput(toDatetimeLocal(lead.followUpAt))
+    setNotesInput(lead.notes || '')
+  }
+
+  async function handleCreateLead(event) {
+    event.preventDefault()
+    setSavingLead(true)
+    setFormError('')
+
+    try {
+      const created = await createLead(credentials, {
+        fullName: leadForm.fullName.trim(),
+        phone: leadForm.phone.trim(),
+        email: leadForm.email.trim() || null,
+        interestedIn: leadForm.interestedIn,
+        source: leadForm.source.trim() || 'Walk-in',
+        notes: leadForm.notes.trim() || null,
+      })
+
+      setLeads((current) => [created, ...current])
+      setShowCreateModal(false)
+      setLeadForm(emptyLeadForm)
+      onToast?.('Lead added successfully.', 'success')
+    } catch (err) {
+      setFormError(err.message || 'Unable to add lead.')
+    } finally {
+      setSavingLead(false)
+    }
+  }
 
   async function handleStatusChange(leadId, status) {
     setUpdatingId(leadId)
@@ -115,24 +184,56 @@ function LeadsPage({ credentials, onToast }) {
   }
 
   async function handleAssignmentChange(leadId, staffId) {
-    if (!staffId) return
-
     setAssigningId(leadId)
     setUpdateError('')
 
     try {
-      const updatedLead = await assignLeadToStaff(leadId, staffId, credentials)
+      const updatedLead = await assignLeadToStaff(
+        leadId,
+        staffId || null,
+        credentials
+      )
       setLeads((current) =>
         current.map((lead) => (lead.id === leadId ? updatedLead : lead))
       )
       if (selectedLead?.id === leadId) {
         setSelectedLead(updatedLead)
       }
-      onToast?.('Lead assigned to staff member.', 'success')
+      onToast?.(
+        staffId ? 'Lead assigned to staff member.' : 'Lead unassigned.',
+        'success'
+      )
     } catch (err) {
       setUpdateError(err.message || 'Unable to assign this lead.')
     } finally {
       setAssigningId(null)
+    }
+  }
+
+  async function handleSaveFollowUp(event) {
+    event.preventDefault()
+    if (!selectedLead) return
+    setSavingFollowUp(true)
+    setUpdateError('')
+
+    try {
+      const followUpAt = followUpInput
+        ? new Date(followUpInput).toISOString()
+        : null
+      const updatedLead = await updateLeadFollowUp(
+        selectedLead.id,
+        { followUpAt, notes: notesInput.trim() || null },
+        credentials
+      )
+      setLeads((current) =>
+        current.map((lead) => (lead.id === selectedLead.id ? updatedLead : lead))
+      )
+      setSelectedLead(updatedLead)
+      onToast?.('Follow-up details saved.', 'success')
+    } catch (err) {
+      setUpdateError(err.message || 'Unable to save follow-up details.')
+    } finally {
+      setSavingFollowUp(false)
     }
   }
 
@@ -183,15 +284,29 @@ function LeadsPage({ credentials, onToast }) {
         title="Leads & Enquiries"
         subtitle="Track, review, assign, and follow up with prospective studio members."
         actions={
-          <button
-            type="button"
-            className="ff-btn ff-btn-secondary"
-            onClick={loadLeads}
-            disabled={loading}
-          >
-            <RefreshIcon size={15} />
-            {loading ? 'Refreshing...' : 'Refresh'}
-          </button>
+          <>
+            <button
+              type="button"
+              className="ff-btn ff-btn-secondary"
+              onClick={loadLeads}
+              disabled={loading}
+            >
+              <RefreshIcon size={15} />
+              {loading ? 'Refreshing...' : 'Refresh'}
+            </button>
+            <button
+              type="button"
+              className="ff-btn ff-btn-primary"
+              onClick={() => {
+                setLeadForm(emptyLeadForm)
+                setFormError('')
+                setShowCreateModal(true)
+              }}
+            >
+              <PlusIcon size={16} />
+              Add Lead
+            </button>
+          </>
         }
       />
 
@@ -341,6 +456,17 @@ function LeadsPage({ credentials, onToast }) {
                         >
                           {lead.notes || 'No message provided'}
                         </div>
+                        {lead.followUpAt && (
+                          <span className="ff-cell-sub">
+                            Follow-up:{' '}
+                            {new Date(lead.followUpAt).toLocaleString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        )}
                       </td>
 
                       <td>
@@ -392,7 +518,7 @@ function LeadsPage({ credentials, onToast }) {
                         <button
                           type="button"
                           className="ff-btn ff-btn-ghost ff-btn-sm"
-                          onClick={() => setSelectedLead(lead)}
+                          onClick={() => openLeadDrawer(lead)}
                         >
                           <EyeIcon size={14} />
                           View
@@ -413,6 +539,141 @@ function LeadsPage({ credentials, onToast }) {
           </>
         )}
       </Card>
+
+      {/* Add Lead Modal */}
+      <Modal
+        open={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        eyebrow="New Enquiry"
+        title="Add Walk-in / Phone Lead"
+        subtitle="Record a new prospective studio member enquiry."
+        size="md"
+        busy={savingLead}
+      >
+        <form onSubmit={handleCreateLead}>
+          <div className="ff-form-grid">
+            <div className="ff-field">
+              <label htmlFor="lead-name">Full Name *</label>
+              <input
+                id="lead-name"
+                className="ff-input"
+                value={leadForm.fullName}
+                onChange={(e) =>
+                  setLeadForm({ ...leadForm, fullName: e.target.value })
+                }
+                maxLength={150}
+                placeholder="Enter full name"
+                required
+              />
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="lead-phone">Phone Number *</label>
+              <input
+                id="lead-phone"
+                className="ff-input"
+                type="tel"
+                value={leadForm.phone}
+                onChange={(e) =>
+                  setLeadForm({ ...leadForm, phone: e.target.value })
+                }
+                pattern="[+]?[0-9]{10,15}"
+                title="Enter 10 to 15 digits, optionally starting with +"
+                placeholder="10 to 15 digits"
+                required
+              />
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="lead-email">Email Address</label>
+              <input
+                id="lead-email"
+                className="ff-input"
+                type="email"
+                value={leadForm.email}
+                onChange={(e) =>
+                  setLeadForm({ ...leadForm, email: e.target.value })
+                }
+                maxLength={255}
+                placeholder="Optional email"
+              />
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="lead-interest">Interested In *</label>
+              <select
+                id="lead-interest"
+                className="ff-select"
+                value={leadForm.interestedIn}
+                onChange={(e) =>
+                  setLeadForm({ ...leadForm, interestedIn: e.target.value })
+                }
+                required
+              >
+                <option value="GYM">Gym & Fitness</option>
+                <option value="YOGA">Yoga</option>
+                <option value="COMBINED">Combined Gym + Yoga</option>
+                <option value="PERSONAL_TRAINING">Personal Training</option>
+                <option value="GROUP_FITNESS">Group Fitness</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+
+            <div className="ff-field span-full">
+              <label htmlFor="lead-source">Source</label>
+              <input
+                id="lead-source"
+                className="ff-input"
+                value={leadForm.source}
+                onChange={(e) =>
+                  setLeadForm({ ...leadForm, source: e.target.value })
+                }
+                maxLength={80}
+                placeholder="Walk-in, Phone, Instagram, Referral..."
+              />
+            </div>
+
+            <div className="ff-field span-full">
+              <label htmlFor="lead-notes">Notes</label>
+              <textarea
+                id="lead-notes"
+                className="ff-textarea"
+                rows={3}
+                maxLength={2000}
+                value={leadForm.notes}
+                onChange={(e) =>
+                  setLeadForm({ ...leadForm, notes: e.target.value })
+                }
+                placeholder="Enquiry notes or goals..."
+              />
+            </div>
+          </div>
+
+          {formError && (
+            <div style={{ marginTop: '14px' }}>
+              <AlertBanner type="error" message={formError} />
+            </div>
+          )}
+
+          <div className="ff-form-actions">
+            <button
+              type="button"
+              className="ff-btn ff-btn-ghost"
+              onClick={() => setShowCreateModal(false)}
+              disabled={savingLead}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="ff-btn ff-btn-primary"
+              disabled={savingLead}
+            >
+              {savingLead ? 'Saving...' : 'Create Lead'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Lead Detail & Follow-up Drawer */}
       <Drawer
@@ -454,10 +715,6 @@ function LeadsPage({ credentials, onToast }) {
               <div className="ff-detail-item">
                 <span>Assigned Staff</span>
                 <strong>{selectedLead.assignedStaffName || 'Unassigned'}</strong>
-              </div>
-              <div className="ff-detail-item span-full">
-                <span>Message / Notes</span>
-                <strong>{selectedLead.notes || 'No message provided'}</strong>
               </div>
             </div>
 
@@ -503,6 +760,53 @@ function LeadsPage({ credentials, onToast }) {
                 </div>
               )}
             </div>
+
+            <form
+              onSubmit={handleSaveFollowUp}
+              className="ff-card"
+              style={{ boxShadow: 'none', padding: '16px' }}
+            >
+              <div className="ff-card-heading" style={{ marginBottom: '12px' }}>
+                <h3>Follow-up & Notes</h3>
+                <p>Schedule next follow-up time and update notes.</p>
+              </div>
+
+              <div className="ff-form-grid" style={{ gridTemplateColumns: '1fr' }}>
+                <div className="ff-field">
+                  <label htmlFor="lead-followup-at">Follow-up Date & Time</label>
+                  <input
+                    id="lead-followup-at"
+                    className="ff-input"
+                    type="datetime-local"
+                    value={followUpInput}
+                    onChange={(e) => setFollowUpInput(e.target.value)}
+                  />
+                </div>
+
+                <div className="ff-field">
+                  <label htmlFor="lead-drawer-notes">Notes</label>
+                  <textarea
+                    id="lead-drawer-notes"
+                    className="ff-textarea"
+                    rows={3}
+                    maxLength={2000}
+                    value={notesInput}
+                    onChange={(e) => setNotesInput(e.target.value)}
+                    placeholder="Add call notes or next steps..."
+                  />
+                </div>
+              </div>
+
+              <div className="ff-form-actions" style={{ marginTop: '12px', paddingTop: '12px' }}>
+                <button
+                  type="submit"
+                  className="ff-btn ff-btn-primary ff-btn-sm"
+                  disabled={savingFollowUp}
+                >
+                  {savingFollowUp ? 'Saving...' : 'Save Follow-up'}
+                </button>
+              </div>
+            </form>
           </>
         )}
       </Drawer>

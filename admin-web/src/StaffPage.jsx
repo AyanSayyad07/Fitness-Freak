@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { getStaff, createStaff } from './services/api'
+import {
+  getStaff,
+  createStaff,
+  resendStaffInvitation,
+  deactivateStaff,
+  reactivateStaff,
+} from './services/api'
 import {
   CheckCircleIcon,
+  MailIcon,
   PlusIcon,
   RefreshIcon,
   StaffIcon,
@@ -9,6 +16,7 @@ import {
 import {
   AlertBanner,
   Card,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   FilterPills,
@@ -27,6 +35,9 @@ function StaffPage({ credentials, onToast }) {
   const [staff, setStaff] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [resendingId, setResendingId] = useState(null)
+  const [confirmState, setConfirmState] = useState(null)
+  const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
   const [formError, setFormError] = useState('')
   const [success, setSuccess] = useState('')
@@ -114,8 +125,54 @@ function StaffPage({ credentials, onToast }) {
     }
   }
 
+  async function handleResendInvite(member) {
+    setResendingId(member.id)
+    setError('')
+    setSuccess('')
+    try {
+      await resendStaffInvitation(credentials, member.id)
+      const msg = `Invitation email resent to ${member.email}.`
+      setSuccess(msg)
+      onToast?.(msg, 'success')
+    } catch (err) {
+      setError(err.message || 'Unable to resend invitation.')
+    } finally {
+      setResendingId(null)
+    }
+  }
+
+  async function executeStatusAction() {
+    if (!confirmState) return
+    const { type, member } = confirmState
+    setConfirming(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      if (type === 'deactivate') {
+        await deactivateStaff(credentials, member.id)
+        const msg = `${member.fullName} deactivated.`
+        setSuccess(msg)
+        onToast?.(msg, 'success')
+      } else {
+        await reactivateStaff(credentials, member.id)
+        const msg = `${member.fullName} reactivated.`
+        setSuccess(msg)
+        onToast?.(msg, 'success')
+      }
+      setConfirmState(null)
+      await loadStaff()
+    } catch (err) {
+      setError(err.message || 'Unable to update staff status.')
+      setConfirmState(null)
+    } finally {
+      setConfirming(false)
+    }
+  }
+
   const activeCount = staff.filter((m) => m.status === 'ACTIVE').length
   const pendingCount = staff.filter((m) => m.status === 'PENDING').length
+  const inactiveCount = staff.filter((m) => m.status === 'INACTIVE').length
 
   const filteredStaff = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -195,7 +252,7 @@ function StaffPage({ credentials, onToast }) {
         <StatCard
           label="Pending Invitations"
           value={pendingCount}
-          description="Awaiting account activation"
+          description={`${inactiveCount} inactive accounts`}
           icon={<StaffIcon size={19} />}
           tone="amber"
           badge={{ text: 'Invited', tone: 'warning' }}
@@ -226,6 +283,7 @@ function StaffPage({ credentials, onToast }) {
                 { value: 'ALL', label: 'All', count: staff.length },
                 { value: 'ACTIVE', label: 'Active', count: activeCount },
                 { value: 'PENDING', label: 'Pending', count: pendingCount },
+                { value: 'INACTIVE', label: 'Inactive', count: inactiveCount },
               ]}
             />
           </div>
@@ -268,6 +326,7 @@ function StaffPage({ credentials, onToast }) {
                     <th>Phone</th>
                     <th>Status</th>
                     <th>Joined</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
 
@@ -291,6 +350,47 @@ function StaffPage({ credentials, onToast }) {
                         {member.createdAt
                           ? new Date(member.createdAt).toLocaleDateString('en-IN')
                           : '—'}
+                      </td>
+                      <td>
+                        <div className="ff-row-actions">
+                          {member.status === 'PENDING' && (
+                            <button
+                              type="button"
+                              className="ff-btn ff-btn-soft ff-btn-sm"
+                              onClick={() => handleResendInvite(member)}
+                              disabled={resendingId === member.id}
+                            >
+                              <MailIcon size={13} />
+                              {resendingId === member.id
+                                ? 'Sending...'
+                                : 'Resend Invite'}
+                            </button>
+                          )}
+
+                          {member.status === 'ACTIVE' && (
+                            <button
+                              type="button"
+                              className="ff-btn ff-btn-danger-outline ff-btn-sm"
+                              onClick={() =>
+                                setConfirmState({ type: 'deactivate', member })
+                              }
+                            >
+                              Deactivate
+                            </button>
+                          )}
+
+                          {member.status === 'INACTIVE' && (
+                            <button
+                              type="button"
+                              className="ff-btn ff-btn-soft ff-btn-sm"
+                              onClick={() =>
+                                setConfirmState({ type: 'reactivate', member })
+                              }
+                            >
+                              Reactivate
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -389,6 +489,27 @@ function StaffPage({ credentials, onToast }) {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={
+          confirmState?.type === 'deactivate'
+            ? 'Deactivate Staff Account'
+            : 'Reactivate Staff Account'
+        }
+        message={
+          confirmState?.type === 'deactivate'
+            ? `Are you sure you want to deactivate ${confirmState?.member?.fullName}? They will no longer be able to sign in.`
+            : `Are you sure you want to reactivate ${confirmState?.member?.fullName}?`
+        }
+        confirmLabel={
+          confirmState?.type === 'deactivate' ? 'Deactivate' : 'Reactivate'
+        }
+        tone={confirmState?.type === 'deactivate' ? 'danger' : 'primary'}
+        loading={confirming}
+        onConfirm={executeStatusAction}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

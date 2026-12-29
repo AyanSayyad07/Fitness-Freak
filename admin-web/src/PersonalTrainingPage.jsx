@@ -270,7 +270,8 @@ function PersonalTrainingPage({ credentials, onToast }) {
       const matchesSearch =
         !term ||
         (booking.clientName || '').toLowerCase().includes(term) ||
-        (booking.trainerName || '').toLowerCase().includes(term)
+        (booking.trainerName || '').toLowerCase().includes(term) ||
+        (booking.notes || '').toLowerCase().includes(term)
       return matchesFilter && matchesSearch
     })
   }, [bookings, filter, search])
@@ -290,6 +291,9 @@ function PersonalTrainingPage({ credentials, onToast }) {
     { value: 'CANCELLED', label: 'Cancelled', count: counts.cancelled },
     { value: 'NO_SHOW', label: 'No-show', count: counts.noShow },
   ]
+
+  const timeRangeInvalid =
+    Boolean(form.startTime && form.endTime && form.endTime <= form.startTime)
 
   return (
     <div className="ff-page-stack">
@@ -458,6 +462,11 @@ function PersonalTrainingPage({ credentials, onToast }) {
                 onChange={updateForm}
                 required
               />
+              {timeRangeInvalid && (
+                <span className="ff-field-error">
+                  End time must be later than start time.
+                </span>
+              )}
             </div>
 
             <div className="ff-field">
@@ -484,7 +493,7 @@ function PersonalTrainingPage({ credentials, onToast }) {
             <button
               className="ff-btn ff-btn-primary"
               type="submit"
-              disabled={saving}
+              disabled={saving || timeRangeInvalid}
             >
               <PlusIcon size={15} />
               {saving ? 'Creating booking...' : 'Create Booking'}
@@ -505,7 +514,7 @@ function PersonalTrainingPage({ credentials, onToast }) {
                 setSearch(value)
                 setPage(1)
               }}
-              placeholder="Search client or trainer..."
+              placeholder="Search client, trainer or notes..."
             />
             <FilterPills
               value={filter}
@@ -536,6 +545,7 @@ function PersonalTrainingPage({ credentials, onToast }) {
                     <th>Trainer</th>
                     <th>Session Date</th>
                     <th>Time</th>
+                    <th>Notes</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -586,6 +596,8 @@ function PersonalTrainingPage({ credentials, onToast }) {
                             })
                           : '—'}
                       </td>
+
+                      <td>{booking.notes || '—'}</td>
 
                       <td>
                         <StatusBadge status={booking.status || 'UNKNOWN'} />

@@ -5,6 +5,7 @@ import {
   createMembershipPlan,
   updateMembershipPlan,
   assignMembership,
+  cancelMembership,
   getMembershipsByStatus,
 } from './services/api'
 import {
@@ -20,6 +21,7 @@ import {
 import {
   AlertBanner,
   Card,
+  ConfirmDialog,
   Drawer,
   EmptyState,
   FilterPills,
@@ -44,11 +46,18 @@ const emptyPlan = {
 const PAGE_SIZE = 10
 
 function getToday() {
-  const date = new Date()
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return new Date().toLocaleDateString('en-CA', {
+    timeZone: 'Asia/Kolkata',
+  })
+}
+
+function addDays(dateStr, days) {
+  const date = new Date(`${dateStr}T00:00:00`)
+  date.setDate(date.getDate() + days)
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
 }
 
 function formatCurrency(amount) {
@@ -64,7 +73,9 @@ function formatDate(date) {
   return new Date(`${date}T00:00:00`).toLocaleDateString('en-IN')
 }
 
-function MembershipsPage({ credentials, onToast }) {
+function MembershipsPage({ credentials, currentUser, onToast }) {
+  const isOwner = !currentUser || currentUser.role === 'OWNER'
+
   const [clients, setClients] = useState([])
   const [plans, setPlans] = useState([])
   const [memberships, setMemberships] = useState([])
@@ -78,9 +89,12 @@ function MembershipsPage({ credentials, onToast }) {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [showAssignForm, setShowAssignForm] = useState(false)
+  const [assignTitle, setAssignTitle] = useState('Assign Membership')
   const [showPlanForm, setShowPlanForm] = useState(false)
   const [editingPlanId, setEditingPlanId] = useState(null)
   const [selectedMembership, setSelectedMembership] = useState(null)
+  const [cancelTarget, setCancelTarget] = useState(null)
+  const [cancelling, setCancelling] = useState(false)
 
   const [assignmentForm, setAssignmentForm] = useState({
     clientId: '',
@@ -108,13 +122,13 @@ function MembershipsPage({ credentials, onToast }) {
     ])
 
     return {
-      clients: clientData.filter((client) => client.status === 'ACTIVE'),
-      plans: planData,
+      clients: (clientData || []).filter((client) => client.status === 'ACTIVE'),
+      plans: planData || [],
       memberships: [
-        ...pendingData,
-        ...activeData,
-        ...expiredData,
-        ...cancelledData,
+        ...(pendingData || []),
+        ...(activeData || []),
+        ...(expiredData || []),
+        ...(cancelledData || []),
       ],
     }
   }, [credentials])
@@ -158,12 +172,31 @@ function MembershipsPage({ credentials, onToast }) {
   }, [fetchMembershipData])
 
   function openAssignForm() {
+    setAssignTitle('Assign Membership')
     setAssignmentForm({
       clientId: '',
       planId: '',
       startDate: getToday(),
     })
     setModalError('')
+    setShowAssignForm(true)
+  }
+
+  function openRenewForm(membership) {
+    const today = getToday()
+    const nextStart =
+      membership.endDate && membership.endDate >= today
+        ? addDays(membership.endDate, 1)
+        : today
+
+    setAssignTitle(`Renew Membership — ${membership.clientName}`)
+    setAssignmentForm({
+      clientId: membership.clientId || '',
+      planId: membership.planId || '',
+      startDate: nextStart,
+    })
+    setModalError('')
+    setSelectedMembership(null)
     setShowAssignForm(true)
   }
 
@@ -252,6 +285,28 @@ function MembershipsPage({ credentials, onToast }) {
     }
   }
 
+  async function confirmCancelMembership() {
+    if (!cancelTarget) return
+    setCancelling(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      await cancelMembership(credentials, cancelTarget.id)
+      const msg = `Membership for ${cancelTarget.clientName} cancelled.`
+      setSuccess(msg)
+      onToast?.(msg, 'success')
+      setCancelTarget(null)
+      setSelectedMembership(null)
+      await loadData()
+    } catch (err) {
+      setError(err.message || 'Unable to cancel membership.')
+      setCancelTarget(null)
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   const filteredMemberships = useMemo(() => {
     const searchText = search.trim().toLowerCase()
     return memberships.filter((membership) => {
@@ -285,10 +340,11 @@ function MembershipsPage({ credentials, onToast }) {
     0
   )
 
-  const totalDue = memberships.reduce(
-    (total, item) => total + Number(item.remainingAmount || 0),
-    0
-  )
+  const totalDue = memberships
+    .filter(
+      (item) => item.status === 'PENDING' || item.status === 'ACTIVE'
+    )
+    .reduce((total, item) => total + Number(item.remainingAmount || 0), 0)
 
   const activePlans = plans.filter((plan) => plan.active).length
 
@@ -348,14 +404,14 @@ function MembershipsPage({ credentials, onToast }) {
         <StatCard
           label="Total Memberships"
           value={memberships.length}
-          description="All subscription records"
+          description={`${statusCounts.EXPIRED} expired · ${statusCounts.CANCELLED} cancelled`}
           icon={<MembershipsIcon size={19} />}
           tone="purple"
         />
         <StatCard
           label="Outstanding Balance"
           value={formatCurrency(totalDue)}
-          description="Remaining membership fees"
+          description="Remaining on active & pending plans"
           icon={<AttendanceIcon size={19} />}
           tone="amber"
           badge={{ text: `${statusCounts.PENDING} pending`, tone: 'warning' }}
@@ -395,7 +451,7 @@ function MembershipsPage({ credentials, onToast }) {
       {activeTab === 'MEMBERSHIPS' ? (
         <Card
           title="Client Subscriptions"
-          subtitle="Track membership periods, payments, and status."
+          subtitle="Track membership periods, payments, renewals, and status."
         >
           <div className="ff-toolbar">
             <div className="ff-toolbar-left">
@@ -443,13 +499,12 @@ function MembershipsPage({ credentials, onToast }) {
                     <tr>
                       <th>Client</th>
                       <th>Membership Plan</th>
-                      <th>Start Date</th>
-                      <th>End Date</th>
+                      <th>Period</th>
                       <th>Total Fee</th>
                       <th>Paid</th>
                       <th>Balance</th>
                       <th>Status</th>
-                      <th>Details</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
 
@@ -462,8 +517,10 @@ function MembershipsPage({ credentials, onToast }) {
                           </strong>
                         </td>
                         <td>{membership.planName || '—'}</td>
-                        <td>{formatDate(membership.startDate)}</td>
-                        <td>{formatDate(membership.endDate)}</td>
+                        <td>
+                          {formatDate(membership.startDate)} →{' '}
+                          {formatDate(membership.endDate)}
+                        </td>
                         <td className="ff-money">
                           {formatCurrency(membership.totalAmount)}
                         </td>
@@ -485,14 +542,38 @@ function MembershipsPage({ credentials, onToast }) {
                           <StatusBadge status={membership.status} />
                         </td>
                         <td>
-                          <button
-                            type="button"
-                            className="ff-btn ff-btn-ghost ff-btn-sm"
-                            onClick={() => setSelectedMembership(membership)}
-                          >
-                            <EyeIcon size={14} />
-                            View
-                          </button>
+                          <div className="ff-row-actions">
+                            <button
+                              type="button"
+                              className="ff-btn ff-btn-ghost ff-btn-sm"
+                              onClick={() => setSelectedMembership(membership)}
+                            >
+                              <EyeIcon size={14} />
+                              View
+                            </button>
+
+                            {(membership.status === 'ACTIVE' ||
+                              membership.status === 'EXPIRED') && (
+                              <button
+                                type="button"
+                                className="ff-btn ff-btn-soft ff-btn-sm"
+                                onClick={() => openRenewForm(membership)}
+                              >
+                                Renew
+                              </button>
+                            )}
+
+                            {(membership.status === 'PENDING' ||
+                              membership.status === 'ACTIVE') && (
+                              <button
+                                type="button"
+                                className="ff-btn ff-btn-danger-outline ff-btn-sm"
+                                onClick={() => setCancelTarget(membership)}
+                              >
+                                Cancel
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -514,14 +595,16 @@ function MembershipsPage({ credentials, onToast }) {
           title="Available Membership Plans"
           subtitle={`${activePlans} active plans available for assignment.`}
           action={
-            <button
-              type="button"
-              className="ff-btn ff-btn-primary ff-btn-sm"
-              onClick={openAddPlanForm}
-            >
-              <PlusIcon size={15} />
-              Add Plan
-            </button>
+            isOwner && (
+              <button
+                type="button"
+                className="ff-btn ff-btn-primary ff-btn-sm"
+                onClick={openAddPlanForm}
+              >
+                <PlusIcon size={15} />
+                Add Plan
+              </button>
+            )
           }
         >
           {loading ? (
@@ -532,14 +615,16 @@ function MembershipsPage({ credentials, onToast }) {
               title="No membership plans yet"
               description="Create your first plan to start assigning memberships."
               action={
-                <button
-                  type="button"
-                  className="ff-btn ff-btn-primary"
-                  onClick={openAddPlanForm}
-                >
-                  <PlusIcon size={15} />
-                  Create Plan
-                </button>
+                isOwner && (
+                  <button
+                    type="button"
+                    className="ff-btn ff-btn-primary"
+                    onClick={openAddPlanForm}
+                  >
+                    <PlusIcon size={15} />
+                    Create Plan
+                  </button>
+                )
               }
             />
           ) : (
@@ -552,7 +637,7 @@ function MembershipsPage({ credentials, onToast }) {
                     <th>Duration</th>
                     <th>Price</th>
                     <th>Status</th>
-                    <th>Action</th>
+                    {isOwner && <th>Action</th>}
                   </tr>
                 </thead>
 
@@ -581,16 +666,18 @@ function MembershipsPage({ credentials, onToast }) {
                           label={plan.active ? 'Active' : 'Inactive'}
                         />
                       </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="ff-btn ff-btn-secondary ff-btn-sm"
-                          onClick={() => openEditPlanForm(plan)}
-                        >
-                          <EditIcon size={14} />
-                          Edit
-                        </button>
-                      </td>
+                      {isOwner && (
+                        <td>
+                          <button
+                            type="button"
+                            className="ff-btn ff-btn-secondary ff-btn-sm"
+                            onClick={() => openEditPlanForm(plan)}
+                          >
+                            <EditIcon size={14} />
+                            Edit
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -600,12 +687,12 @@ function MembershipsPage({ credentials, onToast }) {
         </Card>
       )}
 
-      {/* Assign Membership Modal */}
+      {/* Assign / Renew Membership Modal */}
       <Modal
         open={showAssignForm}
         onClose={() => setShowAssignForm(false)}
         eyebrow="New Subscription"
-        title="Assign Membership"
+        title={assignTitle}
         subtitle="Select an active client, membership plan, and start date."
         size="md"
         busy={saving}
@@ -851,6 +938,32 @@ function MembershipsPage({ credentials, onToast }) {
         eyebrow="SUBSCRIPTION DETAILS"
         title={selectedMembership?.clientName || 'Membership'}
         subtitle={selectedMembership?.planName || ''}
+        footer={
+          selectedMembership && (
+            <>
+              {(selectedMembership.status === 'ACTIVE' ||
+                selectedMembership.status === 'EXPIRED') && (
+                <button
+                  type="button"
+                  className="ff-btn ff-btn-primary"
+                  onClick={() => openRenewForm(selectedMembership)}
+                >
+                  Renew Membership
+                </button>
+              )}
+              {(selectedMembership.status === 'PENDING' ||
+                selectedMembership.status === 'ACTIVE') && (
+                <button
+                  type="button"
+                  className="ff-btn ff-btn-danger-outline"
+                  onClick={() => setCancelTarget(selectedMembership)}
+                >
+                  Cancel Membership
+                </button>
+              )}
+            </>
+          )
+        }
       >
         {selectedMembership && (
           <>
@@ -884,7 +997,7 @@ function MembershipsPage({ credentials, onToast }) {
                   {formatCurrency(selectedMembership.paidAmount)}
                 </strong>
               </div>
-              <div className="ff-detail-item span-full">
+              <div className="ff-detail-item">
                 <span>Remaining Balance</span>
                 <strong
                   style={{
@@ -897,10 +1010,37 @@ function MembershipsPage({ credentials, onToast }) {
                   {formatCurrency(selectedMembership.remainingAmount)}
                 </strong>
               </div>
+              <div className="ff-detail-item">
+                <span>Category</span>
+                <strong>
+                  {String(selectedMembership.category || '—').replaceAll('_', ' ')}
+                </strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Activated By</span>
+                <strong>{selectedMembership.activatedByName || '—'}</strong>
+              </div>
+              <div className="ff-detail-item">
+                <span>Partial Payment Auth</span>
+                <strong>
+                  {selectedMembership.partialPaymentAuthorizedByName || '—'}
+                </strong>
+              </div>
             </div>
           </>
         )}
       </Drawer>
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Cancel Membership"
+        message={`Are you sure you want to cancel ${cancelTarget?.clientName}'s "${cancelTarget?.planName}" membership?`}
+        confirmLabel="Cancel Membership"
+        tone="danger"
+        loading={cancelling}
+        onConfirm={confirmCancelMembership}
+        onCancel={() => setCancelTarget(null)}
+      />
     </div>
   )
 }

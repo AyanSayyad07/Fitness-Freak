@@ -25,10 +25,9 @@ import {
 } from './components/Charts'
 
 function getLocalDate(date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return date.toLocaleDateString('en-CA', {
+    timeZone: 'Asia/Kolkata',
+  })
 }
 
 function formatCurrency(value) {
@@ -47,6 +46,7 @@ function ReportsPage({ credentials }) {
 
   const [from, setFrom] = useState(firstDay)
   const [to, setTo] = useState(today)
+  const [activePreset, setActivePreset] = useState('month')
   const [report, setReport] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -59,6 +59,15 @@ function ReportsPage({ credentials }) {
 
     if (startDate > endDate) {
       setError('Start date cannot be after end date.')
+      return
+    }
+
+    const diffDays = Math.round(
+      (new Date(`${endDate}T00:00:00`) - new Date(`${startDate}T00:00:00`)) /
+        86400000
+    )
+    if (diffDays > 365) {
+      setError('Report date range cannot exceed 366 days.')
       return
     }
 
@@ -95,7 +104,7 @@ function ReportsPage({ credentials }) {
     }
   }, [credentials, firstDay, today])
 
-  function applyPreset(daysBack) {
+  function applyPreset(presetKey, daysBack) {
     const end = today
     let start = firstDay
     if (daysBack === 0) {
@@ -105,6 +114,7 @@ function ReportsPage({ credentials }) {
       d.setDate(d.getDate() - daysBack)
       start = getLocalDate(d)
     }
+    setActivePreset(presetKey)
     setFrom(start)
     setTo(end)
     loadReports(start, end)
@@ -161,24 +171,24 @@ function ReportsPage({ credentials }) {
           <div className="ff-filter-pills">
             <button
               type="button"
-              className="ff-filter-pill"
-              onClick={() => applyPreset(0)}
+              className={`ff-filter-pill ${activePreset === 'today' ? 'is-active' : ''}`}
+              onClick={() => applyPreset('today', 0)}
               disabled={loading}
             >
               Today
             </button>
             <button
               type="button"
-              className="ff-filter-pill"
-              onClick={() => applyPreset(7)}
+              className={`ff-filter-pill ${activePreset === 'week' ? 'is-active' : ''}`}
+              onClick={() => applyPreset('week', 6)}
               disabled={loading}
             >
               Last 7 Days
             </button>
             <button
               type="button"
-              className="ff-filter-pill"
-              onClick={() => applyPreset(-1)}
+              className={`ff-filter-pill ${activePreset === 'month' ? 'is-active' : ''}`}
+              onClick={() => applyPreset('month', -1)}
               disabled={loading}
             >
               This Month
@@ -195,7 +205,10 @@ function ReportsPage({ credentials }) {
               type="date"
               value={from}
               max={to}
-              onChange={(event) => setFrom(event.target.value)}
+              onChange={(event) => {
+                setActivePreset('custom')
+                setFrom(event.target.value)
+              }}
             />
           </div>
 
@@ -207,7 +220,10 @@ function ReportsPage({ credentials }) {
               type="date"
               value={to}
               min={from}
-              onChange={(event) => setTo(event.target.value)}
+              onChange={(event) => {
+                setActivePreset('custom')
+                setTo(event.target.value)
+              }}
             />
           </div>
 
@@ -235,7 +251,6 @@ function ReportsPage({ credentials }) {
 
       {report && (
         <>
-          {/* Revenue Overview */}
           <section className="ff-stats-grid">
             <StatCard
               featured
@@ -316,7 +331,6 @@ function ReportsPage({ credentials }) {
             </Card>
           </section>
 
-          {/* Clients & Memberships */}
           <Card
             title="Clients & Memberships"
             subtitle="Client activity and membership lifecycle counts"
@@ -361,7 +375,6 @@ function ReportsPage({ credentials }) {
             </section>
           </Card>
 
-          {/* Attendance */}
           <Card
             title="Attendance"
             subtitle="Studio visits and current on-site occupancy"
@@ -384,7 +397,6 @@ function ReportsPage({ credentials }) {
             </section>
           </Card>
 
-          {/* Yoga Classes */}
           <Card
             title="Yoga Classes"
             subtitle="Session and booking performance"
@@ -418,7 +430,6 @@ function ReportsPage({ credentials }) {
             </section>
           </Card>
 
-          {/* Personal Training */}
           <Card
             title="Personal Training"
             subtitle="1-on-1 training session outcomes"

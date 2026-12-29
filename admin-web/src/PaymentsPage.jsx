@@ -4,6 +4,7 @@ import {
   getMembershipsByStatus,
   recordPayment,
   authorizePartialPayment,
+  refundPayment,
 } from './services/api'
 import {
   AttendanceIcon,
@@ -57,18 +58,23 @@ function formatDate(date) {
   })
 }
 
-function PaymentsPage({ credentials, onToast }) {
+function PaymentsPage({ credentials, currentUser, onToast }) {
+  const isOwner = !currentUser || currentUser.role === 'OWNER'
+
   const [payments, setPayments] = useState([])
   const [memberships, setMemberships] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [authorizing, setAuthorizing] = useState('')
+  const [refunding, setRefunding] = useState('')
   const [authorizeTargetId, setAuthorizeTargetId] = useState(null)
+  const [refundTarget, setRefundTarget] = useState(null)
   const [error, setError] = useState('')
   const [modalError, setModalError] = useState('')
   const [success, setSuccess] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [search, setSearch] = useState('')
+  const [duesSearch, setDuesSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [page, setPage] = useState(1)
   const [form, setForm] = useState(emptyForm)
@@ -134,7 +140,7 @@ function PaymentsPage({ credentials, onToast }) {
   )
 
   const filteredPayableMemberships = payableMemberships.filter((membership) => {
-    const searchText = search.trim().toLowerCase()
+    const searchText = duesSearch.trim().toLowerCase()
     return (
       (membership.clientName || '').toLowerCase().includes(searchText) ||
       (membership.planName || '').toLowerCase().includes(searchText) ||
@@ -181,17 +187,17 @@ function PaymentsPage({ credentials, onToast }) {
       return
     }
 
-    const amount = Number(form.amount)
+    const amount = Math.round(Number(form.amount) * 100) / 100
+    const maxRemaining = selectedMembership
+      ? Math.round(Number(selectedMembership.remainingAmount) * 100) / 100
+      : null
 
     if (!Number.isFinite(amount) || amount <= 0) {
       setModalError('Enter a valid payment amount.')
       return
     }
 
-    if (
-      selectedMembership &&
-      amount > Number(selectedMembership.remainingAmount)
-    ) {
+    if (maxRemaining !== null && amount > maxRemaining) {
       setModalError('Payment cannot exceed the outstanding balance.')
       return
     }
@@ -240,6 +246,29 @@ function PaymentsPage({ credentials, onToast }) {
       setAuthorizeTargetId(null)
     } finally {
       setAuthorizing('')
+    }
+  }
+
+  async function confirmRefund() {
+    if (!refundTarget) return
+    const paymentId = refundTarget.id
+
+    setError('')
+    setSuccess('')
+    setRefunding(paymentId)
+
+    try {
+      await refundPayment(credentials, paymentId)
+      const msg = `Payment of ${formatCurrency(refundTarget.amount)} refunded.`
+      setSuccess(msg)
+      onToast?.(msg, 'success')
+      setRefundTarget(null)
+      await loadData()
+    } catch (err) {
+      setError(err.message || 'Unable to refund payment.')
+      setRefundTarget(null)
+    } finally {
+      setRefunding('')
     }
   }
 
@@ -418,6 +447,7 @@ function PaymentsPage({ credentials, onToast }) {
                     <th>Received By</th>
                     <th>Payment Date</th>
                     <th>Status</th>
+                    {isOwner && <th>Action</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -428,7 +458,15 @@ function PaymentsPage({ credentials, onToast }) {
                           {payment.clientName || '-'}
                         </strong>
                       </td>
-                      <td className="ff-money" style={{ color: 'var(--ff-success)' }}>
+                      <td
+                        className="ff-money"
+                        style={{
+                          color:
+                            payment.paymentStatus === 'REFUNDED'
+                              ? 'var(--ff-text-muted)'
+                              : 'var(--ff-success)',
+                        }}
+                      >
                         {formatCurrency(payment.amount)}
                       </td>
                       <td>{payment.paymentMethod?.replace('_', ' ') || '-'}</td>
@@ -438,6 +476,22 @@ function PaymentsPage({ credentials, onToast }) {
                       <td>
                         <StatusBadge status={payment.paymentStatus || 'UNKNOWN'} />
                       </td>
+                      {isOwner && (
+                        <td>
+                          {payment.paymentStatus === 'COMPLETED' ? (
+                            <button
+                              type="button"
+                              className="ff-btn ff-btn-danger-outline ff-btn-sm"
+                              onClick={() => setRefundTarget(payment)}
+                              disabled={refunding === payment.id}
+                            >
+                              {refunding === payment.id ? 'Refunding...' : 'Refund'}
+                            </button>
+                          ) : (
+                            <span className="ff-cell-sub">—</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -458,10 +512,17 @@ function PaymentsPage({ credentials, onToast }) {
         title="Outstanding Balances"
         subtitle="Memberships that still have an unpaid balance"
         headerRight={
-          <StatusBadge
-            status={filteredPayableMemberships.length > 0 ? 'PENDING' : 'COMPLETED'}
-            label={`${filteredPayableMemberships.length} memberships`}
-          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <SearchInput
+              value={duesSearch}
+              onChange={setDuesSearch}
+              placeholder="Search outstanding client or plan..."
+            />
+            <StatusBadge
+              status={filteredPayableMemberships.length > 0 ? 'PENDING' : 'COMPLETED'}
+              label={`${filteredPayableMemberships.length} memberships`}
+            />
+          </div>
         }
       >
         {loading ? (
@@ -525,7 +586,8 @@ function PaymentsPage({ credentials, onToast }) {
                           Record
                         </button>
 
-                        {membership.status === 'PENDING' &&
+                        {isOwner &&
+                          membership.status === 'PENDING' &&
                           Number(membership.paidAmount) > 0 && (
                             <button
                               type="button"
@@ -705,6 +767,17 @@ function PaymentsPage({ credentials, onToast }) {
         loading={Boolean(authorizing)}
         onConfirm={confirmAuthorize}
         onCancel={() => setAuthorizeTargetId(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(refundTarget)}
+        title="Refund Payment"
+        message={`Refund ${formatCurrency(refundTarget?.amount)} from ${refundTarget?.clientName}? This will update their membership balance immediately.`}
+        confirmLabel="Refund Payment"
+        tone="danger"
+        loading={Boolean(refunding)}
+        onConfirm={confirmRefund}
+        onCancel={() => setRefundTarget(null)}
       />
     </div>
   )
