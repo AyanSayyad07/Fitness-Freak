@@ -572,6 +572,15 @@ function DashboardPage({ credentials, onNavigate }) {
               icon={<YogaIcon size={20} />}
               title="No upcoming scheduled classes"
               description="Schedule a yoga session from Yoga Classes."
+              action={
+                <button
+                  type="button"
+                  className="ff-btn ff-btn-soft ff-btn-sm"
+                  onClick={() => onNavigate('Yoga Classes')}
+                >
+                  Schedule Session
+                </button>
+              }
             />
           ) : (
             <div className="ff-list">
@@ -588,6 +597,13 @@ function DashboardPage({ credentials, onNavigate }) {
                     <strong>{formatDate(`${session.sessionDate}T00:00:00`)}</strong>
                     <small>{formatTime(session.startAt)}</small>
                   </div>
+                  <button
+                    type="button"
+                    className="ff-btn ff-btn-ghost ff-btn-sm"
+                    onClick={() => onNavigate('Yoga Classes')}
+                  >
+                    Manage
+                  </button>
                 </div>
               ))}
             </div>
@@ -653,6 +669,13 @@ function DashboardPage({ credentials, onNavigate }) {
                   <strong>{formatDate(`${membership.endDate}T00:00:00`)}</strong>
                   <small>Expiry date</small>
                 </div>
+                <button
+                  type="button"
+                  className="ff-btn ff-btn-soft ff-btn-sm"
+                  onClick={() => onNavigate('Memberships')}
+                >
+                  Renew
+                </button>
               </div>
             ))}
           </div>

@@ -121,9 +121,6 @@ function LeadsPage({ credentials, currentUser, onToast }) {
           setStaff([])
           setCanAssign(false)
         })
-    } else {
-      setStaff([])
-      setCanAssign(false)
     }
 
     return () => {
@@ -413,7 +410,7 @@ function LeadsPage({ credentials, currentUser, onToast }) {
                     <th>Notes</th>
                     <th>Status</th>
                     <th>Update Status</th>
-                    <th>{canAssign ? 'Assign Staff' : 'Assigned Staff'}</th>
+                    <th>{isOwner && canAssign ? 'Assign Staff' : 'Assigned Staff'}</th>
                     <th>Details</th>
                   </tr>
                 </thead>
@@ -492,7 +489,7 @@ function LeadsPage({ credentials, currentUser, onToast }) {
                       </td>
 
                       <td>
-                        {canAssign ? (
+                        {isOwner && canAssign ? (
                           <select
                             className="ff-select-compact"
                             aria-label={`Assign staff for ${lead.fullName}`}
@@ -738,7 +735,7 @@ function LeadsPage({ credentials, currentUser, onToast }) {
                 </select>
               </div>
 
-              {canAssign && (
+              {isOwner && canAssign && (
                 <div className="ff-field">
                   <label htmlFor="drawer-lead-staff">Assign Staff</label>
                   <select
