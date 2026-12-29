@@ -59,4 +59,18 @@ public class YogaBookingController {
     ) {
         return yogaBookingService.cancelBooking(bookingId);
     }
+
+    @PatchMapping("/{bookingId}/attend")
+    public YogaBookingResponse markAttended(
+            @PathVariable UUID bookingId
+    ) {
+        return yogaBookingService.markAttended(bookingId);
+    }
+
+    @PatchMapping("/{bookingId}/no-show")
+    public YogaBookingResponse markNoShow(
+            @PathVariable UUID bookingId
+    ) {
+        return yogaBookingService.markNoShow(bookingId);
+    }
 }

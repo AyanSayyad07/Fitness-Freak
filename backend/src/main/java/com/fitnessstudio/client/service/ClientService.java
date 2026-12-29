@@ -47,6 +47,12 @@ public class ClientService {
     public List<ClientResponse> getAllClients() {
         return clientRepository.findAll()
                 .stream()
+                .sorted((a, b) -> {
+                    if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
+                    if (a.getCreatedAt() == null) return 1;
+                    if (b.getCreatedAt() == null) return -1;
+                    return b.getCreatedAt().compareTo(a.getCreatedAt());
+                })
                 .map(this::toResponse)
                 .toList();
     }
@@ -224,7 +230,12 @@ public class ClientService {
             UUID clientId,
             CreateClientRequest request) {
 
-        Client client = findActiveClient(clientId);
+        Client client = clientRepository.findById(clientId)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Client not found"
+                        ));
         User user = client.getUser();
 
         if (user == null) {
@@ -249,7 +260,7 @@ public class ClientService {
 
         user.setFullName(request.fullName().trim());
         user.setEmail(email);
-        user.setPhone(request.phone());
+        user.setPhone(normalizeOptional(request.phone()));
 
         updateClientDetails(client, request);
 
@@ -292,11 +303,15 @@ public class ClientService {
             CreateClientRequest request) {
 
         client.setDateOfBirth(request.dateOfBirth());
-        client.setGender(request.gender());
-        client.setAddress(request.address());
-        client.setEmergencyContactName(request.emergencyContactName());
-        client.setEmergencyContactPhone(request.emergencyContactPhone());
-        client.setNotes(request.notes());
+        client.setGender(normalizeOptional(request.gender()));
+        client.setAddress(normalizeOptional(request.address()));
+        client.setEmergencyContactName(normalizeOptional(request.emergencyContactName()));
+        client.setEmergencyContactPhone(normalizeOptional(request.emergencyContactPhone()));
+        client.setNotes(normalizeOptional(request.notes()));
+    }
+
+    private String normalizeOptional(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
     }
 
     private Client findActiveClient(UUID clientId) {
@@ -326,6 +341,7 @@ public class ClientService {
         String fullName = user == null ? null : user.getFullName();
         String email = user == null ? null : user.getEmail();
         String phone = user == null ? null : user.getPhone();
+        UserStatus userStatus = user == null ? null : user.getStatus();
 
         return new ClientResponse(
                 client.getId(),
@@ -340,6 +356,7 @@ public class ClientService {
                 client.getEmergencyContactPhone(),
                 client.getNotes(),
                 client.getStatus(),
+                userStatus,
                 client.getCreatedAt(),
                 client.getUpdatedAt()
         );

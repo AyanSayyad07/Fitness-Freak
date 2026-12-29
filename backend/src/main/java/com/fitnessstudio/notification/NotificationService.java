@@ -9,8 +9,10 @@ import com.fitnessstudio.user.Role;
 import com.fitnessstudio.user.User;
 import com.fitnessstudio.user.UserStatus;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -59,7 +61,10 @@ public class NotificationService {
 
     public Notification markAsRead(UUID notificationId) {
         Notification notification = notificationRepository.findById(notificationId)
-                .orElseThrow(() -> new RuntimeException("Notification not found"));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Notification not found"
+                ));
 
         notification.setRead(true);
 

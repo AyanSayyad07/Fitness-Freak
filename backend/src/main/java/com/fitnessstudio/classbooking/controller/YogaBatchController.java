@@ -54,4 +54,9 @@ public class YogaBatchController {
     public YogaBatchResponse deactivateBatch(@PathVariable UUID batchId) {
         return yogaBatchService.deactivateBatch(batchId);
     }
+
+    @PatchMapping("/{batchId}/activate")
+    public YogaBatchResponse activateBatch(@PathVariable UUID batchId) {
+        return yogaBatchService.activateBatch(batchId);
+    }
 }

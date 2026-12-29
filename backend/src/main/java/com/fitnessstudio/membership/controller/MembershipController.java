@@ -88,6 +88,15 @@ public class MembershipController {
                 .toList();
     }
 
+    @PostMapping("/{membershipId}/cancel")
+    public MembershipResponse cancelMembership(
+            @PathVariable UUID membershipId) {
+
+        return toResponse(
+                membershipService.cancelMembership(membershipId)
+        );
+    }
+
     private MembershipResponse toResponse(ClientMembership membership) {
 
         return new MembershipResponse(

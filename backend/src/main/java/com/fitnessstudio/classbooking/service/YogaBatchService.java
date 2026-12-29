@@ -91,6 +91,13 @@ public class YogaBatchService {
         return toResponse(batchRepository.save(batch));
     }
 
+    public YogaBatchResponse activateBatch(UUID batchId) {
+        YogaBatch batch = findBatch(batchId);
+        batch.setActive(true);
+
+        return toResponse(batchRepository.save(batch));
+    }
+
     private YogaBatch findBatch(UUID batchId) {
         return batchRepository.findById(batchId)
                 .orElseThrow(() -> new ResponseStatusException(

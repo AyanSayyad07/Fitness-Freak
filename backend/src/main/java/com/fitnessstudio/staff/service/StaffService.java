@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @Transactional
@@ -61,7 +62,11 @@ public class StaffService {
 
         user.setFullName(fullName);
         user.setEmail(email);
-        user.setPhone(request.phone());
+        user.setPhone(
+                request.phone() == null || request.phone().isBlank()
+                        ? null
+                        : request.phone().trim()
+        );
         user.setRole(Role.STAFF);
         user.setStatus(UserStatus.PENDING);
 
@@ -87,6 +92,77 @@ public class StaffService {
         );
 
         return toResponse(savedUser);
+    }
+
+    public void resendInvitation(UUID staffId) {
+        User user = findStaffUser(staffId);
+
+        if (user.getStatus() != UserStatus.PENDING) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "An invitation can only be resent to a pending staff account."
+            );
+        }
+
+        String activationToken = activationTokenService.generateToken();
+        user.setActivationTokenHash(activationTokenService.hashToken(activationToken));
+        user.setActivationExpiresAt(activationTokenService.getTokenExpiry());
+        userRepository.save(user);
+
+        eventPublisher.publishEvent(
+                new AccountInvitationEvent(
+                        user.getEmail(),
+                        user.getFullName(),
+                        activationToken
+                )
+        );
+    }
+
+    public StaffResponse deactivateStaff(UUID staffId) {
+        User user = findStaffUser(staffId);
+        if (user.getStatus() == UserStatus.INACTIVE) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This staff member is already inactive."
+            );
+        }
+        user.setStatus(UserStatus.INACTIVE);
+        return toResponse(userRepository.save(user));
+    }
+
+    public StaffResponse reactivateStaff(UUID staffId) {
+        User user = findStaffUser(staffId);
+        if (user.getStatus() == UserStatus.PENDING) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Pending staff must activate their account via email invitation."
+            );
+        }
+        if (user.getStatus() == UserStatus.ACTIVE) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This staff member is already active."
+            );
+        }
+        user.setStatus(UserStatus.ACTIVE);
+        return toResponse(userRepository.save(user));
+    }
+
+    private User findStaffUser(UUID staffId) {
+        User user = userRepository.findById(staffId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Staff member not found"
+                ));
+
+        if (user.getRole() != Role.STAFF) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "User is not a staff member"
+            );
+        }
+
+        return user;
     }
 
     private StaffResponse toResponse(User user) {

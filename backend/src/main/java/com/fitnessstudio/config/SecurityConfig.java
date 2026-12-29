@@ -36,6 +36,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/activate")
                         .permitAll()
 
+                        // Authenticated user profile
+                        .requestMatchers(HttpMethod.GET, "/api/auth/me")
+                        .hasAnyRole("OWNER", "STAFF", "CLIENT")
+
                         // Public website enquiry submission
                         .requestMatchers(HttpMethod.POST, "/api/leads/public")
                         .permitAll()
@@ -97,6 +101,12 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/payments/membership/*/authorize-partial-payment")
+                        .hasRole("OWNER")
+
+                        // Payment refunds: OWNER only
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/payments/*/refund")
                         .hasRole("OWNER")
 
                         // Payment records: OWNER and STAFF

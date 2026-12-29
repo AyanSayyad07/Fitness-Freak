@@ -104,6 +104,17 @@ public class PaymentController {
         );
     }
 
+    // OWNER refunds a completed payment
+    @PostMapping("/{paymentId}/refund")
+    public PaymentResponse refundPayment(
+            @PathVariable UUID paymentId,
+            Authentication authentication) {
+
+        return toResponse(
+                paymentService.refundPayment(paymentId, authentication.getName())
+        );
+    }
+
     // Convert Payment entity into a safe response DTO
     private PaymentResponse toResponse(Payment payment) {
 

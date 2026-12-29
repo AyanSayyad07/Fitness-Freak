@@ -41,6 +41,7 @@ public class YogaSessionService {
     public List<YogaSessionResponse> getAllSessions() {
         return sessionRepository.findAll()
                 .stream()
+                .sorted((a, b) -> b.getSessionDate().compareTo(a.getSessionDate()))
                 .map(this::toResponse)
                 .toList();
     }

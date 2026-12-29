@@ -1,8 +1,10 @@
 package com.fitnessstudio.lead;
 
 import com.fitnessstudio.lead.dto.AssignLeadRequest;
+import com.fitnessstudio.lead.dto.CreateLeadRequest;
 import com.fitnessstudio.lead.dto.LeadResponse;
 import com.fitnessstudio.lead.dto.PublicLeadRequest;
+import com.fitnessstudio.lead.dto.UpdateLeadFollowUpRequest;
 import com.fitnessstudio.lead.dto.UpdateLeadStatusRequest;
 import com.fitnessstudio.lead.service.LeadService;
 
@@ -43,6 +45,17 @@ public class LeadController {
                 .toList();
     }
 
+    // Create a lead from the admin panel
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public LeadResponse createLead(
+            @Valid @RequestBody CreateLeadRequest request) {
+
+        return LeadResponse.from(
+                leadService.createLead(request)
+        );
+    }
+
     // Update lead status
     @PatchMapping("/{leadId}/status")
     public LeadResponse updateLeadStatus(
@@ -54,7 +67,22 @@ public class LeadController {
         );
     }
 
-    // Assign lead to a staff member
+    // Update lead follow-up and notes
+    @PatchMapping("/{leadId}/follow-up")
+    public LeadResponse updateLeadFollowUp(
+            @PathVariable UUID leadId,
+            @Valid @RequestBody UpdateLeadFollowUpRequest request) {
+
+        return LeadResponse.from(
+                leadService.updateLeadFollowUp(
+                        leadId,
+                        request.followUpAt(),
+                        request.notes()
+                )
+        );
+    }
+
+    // Assign or unassign lead to a staff member
     @PatchMapping("/{leadId}/assign")
     public LeadResponse assignLead(
             @PathVariable UUID leadId,

@@ -1,8 +1,10 @@
 
 package com.fitnessstudio.common;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -67,6 +69,26 @@ public class GlobalExceptionHandler {
                 exception.getMessage() != null
                         ? exception.getMessage()
                         : "The provided information is invalid."
+        );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleUnreadableBody(
+            HttpMessageNotReadableException exception) {
+
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "Invalid or malformed request data. Please check your inputs."
+        );
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrity(
+            DataIntegrityViolationException exception) {
+
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                "This operation conflicts with existing records or data constraints."
         );
     }
 

@@ -43,6 +43,12 @@ public class YogaBookingService {
     public List<YogaBookingResponse> getAllBookings() {
         return bookingRepository.findAll()
                 .stream()
+                .sorted((a, b) -> {
+                    if (a.getBookedAt() == null && b.getBookedAt() == null) return 0;
+                    if (a.getBookedAt() == null) return 1;
+                    if (b.getBookedAt() == null) return -1;
+                    return b.getBookedAt().compareTo(a.getBookedAt());
+                })
                 .map(this::toResponse)
                 .toList();
     }
@@ -233,6 +239,34 @@ public class YogaBookingService {
         booking.setStatus(YogaBookingStatus.CANCELLED);
         booking.setCancelledAt(Instant.now());
 
+        return toResponse(bookingRepository.save(booking));
+    }
+
+    public YogaBookingResponse markAttended(UUID bookingId) {
+        YogaBooking booking = findBooking(bookingId);
+
+        if (booking.getStatus() != YogaBookingStatus.CONFIRMED) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only confirmed bookings can be marked as attended"
+            );
+        }
+
+        booking.setStatus(YogaBookingStatus.ATTENDED);
+        return toResponse(bookingRepository.save(booking));
+    }
+
+    public YogaBookingResponse markNoShow(UUID bookingId) {
+        YogaBooking booking = findBooking(bookingId);
+
+        if (booking.getStatus() != YogaBookingStatus.CONFIRMED) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only confirmed bookings can be marked as no-show"
+            );
+        }
+
+        booking.setStatus(YogaBookingStatus.NO_SHOW);
         return toResponse(bookingRepository.save(booking));
     }
 

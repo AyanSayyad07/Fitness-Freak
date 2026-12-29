@@ -186,6 +186,60 @@ public class PaymentService {
         membershipRepository.save(membership);
     }
 
+    public Payment refundPayment(UUID paymentId, String authenticatedEmail) {
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Payment not found"
+                ));
+
+        User owner = userRepository
+                .findByEmailIgnoreCase(authenticatedEmail.trim())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Authenticated user not found"
+                ));
+
+        if (!"OWNER".equals(owner.getRole().name())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only the owner can refund payments"
+            );
+        }
+
+        if (payment.getPaymentStatus() != PaymentStatus.COMPLETED) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only completed payments can be refunded"
+            );
+        }
+
+        ClientMembership membership = membershipRepository
+                .findByIdForUpdate(payment.getMembership().getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Membership not found"
+                ));
+
+        BigDecimal newPaid = membership.getPaidAmount().subtract(payment.getAmount());
+        if (newPaid.compareTo(BigDecimal.ZERO) < 0) {
+            newPaid = BigDecimal.ZERO;
+        }
+
+        membership.setPaidAmount(newPaid);
+
+        if (newPaid.compareTo(membership.getTotalAmount()) < 0
+                && membership.getPartialPaymentAuthorizedBy() == null
+                && membership.getStatus() == MembershipStatus.ACTIVE) {
+            membership.setStatus(MembershipStatus.PENDING);
+        }
+
+        payment.setPaymentStatus(PaymentStatus.REFUNDED);
+
+        membershipRepository.save(membership);
+        return paymentRepository.save(payment);
+    }
+
     @Transactional(readOnly = true)
     public Payment getPaymentById(UUID paymentId) {
         return paymentRepository.findById(paymentId)
@@ -212,6 +266,14 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public List<Payment> getAllPayments() {
-        return paymentRepository.findAll();
+        return paymentRepository.findAll()
+                .stream()
+                .sorted((a, b) -> {
+                    if (a.getPaymentDate() == null && b.getPaymentDate() == null) return 0;
+                    if (a.getPaymentDate() == null) return 1;
+                    if (b.getPaymentDate() == null) return -1;
+                    return b.getPaymentDate().compareTo(a.getPaymentDate());
+                })
+                .toList();
     }
 }

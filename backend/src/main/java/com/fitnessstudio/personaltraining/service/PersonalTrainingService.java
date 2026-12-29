@@ -141,7 +141,15 @@ public class PersonalTrainingService {
 
     @Transactional(readOnly = true)
     public List<PersonalTrainingBooking> getAllBookings() {
-        return bookingRepository.findAll();
+        return bookingRepository.findAll()
+                .stream()
+                .sorted((a, b) -> {
+                    if (a.getStartAt() == null && b.getStartAt() == null) return 0;
+                    if (a.getStartAt() == null) return 1;
+                    if (b.getStartAt() == null) return -1;
+                    return b.getStartAt().compareTo(a.getStartAt());
+                })
+                .toList();
     }
 
     @Transactional(readOnly = true)

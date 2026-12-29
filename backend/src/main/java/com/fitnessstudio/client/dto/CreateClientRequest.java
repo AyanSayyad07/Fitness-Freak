@@ -19,7 +19,7 @@ public record CreateClientRequest(
         String email,
 
         @Pattern(
-                regexp = "^[+]?[0-9]{10,15}$",
+                regexp = "^$|^[+]?[0-9]{10,15}$",
                 message = "Enter a valid phone number"
         )
         String phone,

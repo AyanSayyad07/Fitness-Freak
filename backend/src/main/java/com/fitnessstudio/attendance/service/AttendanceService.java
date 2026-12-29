@@ -22,12 +22,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
 @Service
 @Transactional
 public class AttendanceService {
+
+    private static final ZoneId STUDIO_ZONE = ZoneId.of("Asia/Kolkata");
 
     private final AttendanceRepository attendanceRepository;
     private final ClientRepository clientRepository;
@@ -70,7 +74,7 @@ public class AttendanceService {
                     "This client already has an active gym visit.");
         }
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(STUDIO_ZONE);
 
         List<ClientMembership> activeMemberships =
                 membershipRepository.findByClientIdAndStatus(
@@ -142,7 +146,13 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public List<Attendance> getAllAttendance() {
-        return attendanceRepository.findAll();
+        return attendanceRepository.findAll()
+                .stream()
+                .sorted(Comparator.comparing(
+                        Attendance::getCheckInAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -170,6 +180,12 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public List<Attendance> getAllActiveVisits() {
-        return attendanceRepository.findByCheckOutAtIsNull();
+        return attendanceRepository.findByCheckOutAtIsNull()
+                .stream()
+                .sorted(Comparator.comparing(
+                        Attendance::getCheckInAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
+                .toList();
     }
 }
