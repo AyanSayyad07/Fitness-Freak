@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getDashboardSummary } from './services/api'
+import { getCurrentUser, getDashboardSummary } from './services/api'
 import ClientsPage from './ClientsPage'
 import StaffPage from './StaffPage'
 import MembershipsPage from './MembershipsPage'
@@ -33,42 +33,45 @@ import {
 import {
   AlertBanner,
   Drawer,
+  LoadingState,
   SearchInput,
   StatusBadge,
   ToastContainer,
 } from './components/UI'
 import './App.css'
 
+const SESSION_STORAGE_KEY = 'ff_crm_session_v1'
+
 const navigationGroups = [
   {
     heading: 'Overview',
     items: [
-      { name: 'Dashboard', icon: DashboardIcon, description: 'Studio overview and activity' },
+      { name: 'Dashboard', path: '/dashboard', icon: DashboardIcon, description: 'Studio overview and activity' },
     ],
   },
   {
     heading: 'Management',
     items: [
-      { name: 'Clients', icon: ClientsIcon, description: 'Manage your studio clients' },
-      { name: 'Leads', icon: LeadsIcon, description: 'Manage enquiries and follow-ups' },
-      { name: 'Staff', icon: StaffIcon, description: 'Manage your studio team' },
-      { name: 'Memberships', icon: MembershipsIcon, description: 'Plans and memberships' },
+      { name: 'Clients', path: '/clients', icon: ClientsIcon, description: 'Manage your studio clients' },
+      { name: 'Leads', path: '/leads', icon: LeadsIcon, description: 'Manage enquiries and follow-ups' },
+      { name: 'Staff', path: '/staff', icon: StaffIcon, description: 'Manage your studio team', ownerOnly: true },
+      { name: 'Memberships', path: '/memberships', icon: MembershipsIcon, description: 'Plans and memberships' },
     ],
   },
   {
     heading: 'Operations',
     items: [
-      { name: 'Attendance', icon: AttendanceIcon, description: 'Client check-ins and visits' },
-      { name: 'Yoga Classes', icon: YogaIcon, description: 'Batches and yoga sessions' },
-      { name: 'Personal Training', icon: TrainingIcon, description: 'Personal training bookings' },
-      { name: 'Payments', icon: PaymentsIcon, description: 'Payments and outstanding dues' },
+      { name: 'Attendance', path: '/attendance', icon: AttendanceIcon, description: 'Client check-ins and visits' },
+      { name: 'Yoga Classes', path: '/yoga-classes', icon: YogaIcon, description: 'Batches and yoga sessions' },
+      { name: 'Personal Training', path: '/personal-training', icon: TrainingIcon, description: 'Personal training bookings' },
+      { name: 'Payments', path: '/payments', icon: PaymentsIcon, description: 'Payments and outstanding dues' },
     ],
   },
   {
     heading: 'Insights',
     items: [
-      { name: 'Reports', icon: ReportsIcon, description: 'Studio performance and reports' },
-      { name: 'Notifications', icon: NotificationsIcon, description: 'Announcements and messages' },
+      { name: 'Reports', path: '/reports', icon: ReportsIcon, description: 'Studio performance and reports' },
+      { name: 'Notifications', path: '/notifications', icon: NotificationsIcon, description: 'Announcements and messages' },
     ],
   },
 ]
@@ -76,6 +79,20 @@ const navigationGroups = [
 const allNavItems = navigationGroups.flatMap((group) =>
   group.items.map((item) => ({ ...item, group: group.heading }))
 )
+
+const PATH_TO_PAGE = Object.fromEntries(
+  allNavItems.map((item) => [item.path, item.name])
+)
+
+const PAGE_TO_PATH = Object.fromEntries(
+  allNavItems.map((item) => [item.name, item.path])
+)
+
+function getPageFromLocation(pathname) {
+  const normalized = (pathname || '/').replace(/\/+$/, '') || '/'
+  if (normalized === '/') return 'Dashboard'
+  return PATH_TO_PAGE[normalized] || 'Dashboard'
+}
 
 const pageDescriptions = {
   Dashboard: 'Your studio performance and daily operations at a glance',
@@ -91,13 +108,33 @@ const pageDescriptions = {
   Notifications: 'Send announcements and review delivery history',
 }
 
+function readStoredCredentials() {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (parsed?.email && parsed?.password) {
+      return parsed
+    }
+  } catch {
+    // Ignore storage read errors.
+  }
+  return null
+}
+
 function App() {
   const isActivationPage = window.location.pathname === '/activate'
 
-  const [credentials, setCredentials] = useState(null)
+  const [credentials, setCredentials] = useState(() => readStoredCredentials())
+  const [currentUser, setCurrentUser] = useState(null)
+  const [restoringSession, setRestoringSession] = useState(() =>
+    Boolean(readStoredCredentials())
+  )
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [activePage, setActivePage] = useState('Dashboard')
+  const [activePage, setActivePage] = useState(() =>
+    getPageFromLocation(window.location.pathname)
+  )
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -120,6 +157,51 @@ function App() {
     setToasts((prev) => prev.filter((item) => item.id !== id))
   }, [])
 
+  // Restore persisted session on refresh & validate against /api/auth/me
+  useEffect(() => {
+    if (isActivationPage) return undefined
+    const stored = readStoredCredentials()
+    if (!stored) return undefined
+
+    let active = true
+    getCurrentUser(stored)
+      .then((user) => {
+        if (!active) return
+        if (user?.role === 'CLIENT') {
+          window.sessionStorage.removeItem(SESSION_STORAGE_KEY)
+          setCredentials(null)
+          setCurrentUser(null)
+          setError('Client accounts cannot access the Studio Management CRM.')
+          return
+        }
+        setCurrentUser(user)
+        setCredentials(stored)
+      })
+      .catch(() => {
+        if (!active) return
+        window.sessionStorage.removeItem(SESSION_STORAGE_KEY)
+        setCredentials(null)
+        setCurrentUser(null)
+      })
+      .finally(() => {
+        if (active) setRestoringSession(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [isActivationPage])
+
+  // Sync browser Back/Forward navigation
+  useEffect(() => {
+    function handlePopState() {
+      if (window.location.pathname === '/activate') return
+      setActivePage(getPageFromLocation(window.location.pathname))
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
   useEffect(() => {
     if (!quickJumpOpen) return undefined
     function handleOutside(event) {
@@ -131,16 +213,37 @@ function App() {
     return () => window.removeEventListener('mousedown', handleOutside)
   }, [quickJumpOpen])
 
+  const isOwner = currentUser?.role === 'OWNER'
+
+  const visibleNavGroups = useMemo(() => {
+    return navigationGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) => !item.ownerOnly || isOwner || !currentUser
+        ),
+      }))
+      .filter((group) => group.items.length > 0)
+  }, [isOwner, currentUser])
+
+  const visibleNavItems = useMemo(
+    () =>
+      visibleNavGroups.flatMap((group) =>
+        group.items.map((item) => ({ ...item, group: group.heading }))
+      ),
+    [visibleNavGroups]
+  )
+
   const filteredNavItems = useMemo(() => {
     const term = quickQuery.trim().toLowerCase()
-    if (!term) return allNavItems
-    return allNavItems.filter(
+    if (!term) return visibleNavItems
+    return visibleNavItems.filter(
       (item) =>
         item.name.toLowerCase().includes(term) ||
         item.description.toLowerCase().includes(term) ||
         item.group.toLowerCase().includes(term)
     )
-  }, [quickQuery])
+  }, [quickQuery, visibleNavItems])
 
   async function handleLogin(event) {
     event.preventDefault()
@@ -153,9 +256,25 @@ function App() {
     }
 
     try {
-      await getDashboardSummary(loginCredentials)
+      const [user] = await Promise.all([
+        getCurrentUser(loginCredentials),
+        getDashboardSummary(loginCredentials),
+      ])
+
+      if (user?.role === 'CLIENT') {
+        throw new Error('Client accounts cannot access the Studio Management CRM.')
+      }
+
+      window.sessionStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify(loginCredentials)
+      )
+      setCurrentUser(user)
       setCredentials(loginCredentials)
       setPassword('')
+
+      const targetPage = getPageFromLocation(window.location.pathname)
+      setActivePage(targetPage)
     } catch (err) {
       setError(err.message || 'Unable to log in. Please try again.')
     } finally {
@@ -164,10 +283,13 @@ function App() {
   }
 
   function handleLogout() {
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY)
     setCredentials(null)
+    setCurrentUser(null)
     setEmail('')
     setPassword('')
     setActivePage('Dashboard')
+    window.history.replaceState({}, '', '/dashboard')
     setSidebarOpen(false)
     setProfileOpen(false)
     setQuickJumpOpen(false)
@@ -175,6 +297,10 @@ function App() {
   }
 
   function navigateTo(page) {
+    const nextPath = PAGE_TO_PATH[page] || '/dashboard'
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath)
+    }
     setActivePage(page)
     setSidebarOpen(false)
     setQuickJumpOpen(false)
@@ -183,6 +309,16 @@ function App() {
 
   if (isActivationPage) {
     return <ActivationPage />
+  }
+
+  if (restoringSession) {
+    return (
+      <div className="ff-auth-page">
+        <div className="ff-auth-card">
+          <LoadingState message="Restoring your studio session..." rows={2} />
+        </div>
+      </div>
+    )
   }
 
   if (!credentials) {
@@ -255,7 +391,9 @@ function App() {
 
   const currentDescription =
     pageDescriptions[activePage] || 'Studio management workspace'
-  const userInitial = credentials.email.charAt(0).toUpperCase()
+  const displayName = currentUser?.fullName || 'Studio Account'
+  const displayRole = currentUser?.role || 'STAFF'
+  const userInitial = (displayName || credentials.email).charAt(0).toUpperCase()
 
   return (
     <div className="ff-shell">
@@ -284,7 +422,7 @@ function App() {
         </div>
 
         <nav className="ff-nav">
-          {navigationGroups.map((group) => (
+          {visibleNavGroups.map((group) => (
             <div className="ff-nav-group" key={group.heading}>
               <div className="ff-nav-heading">{group.heading}</div>
               {group.items.map((item) => {
@@ -314,10 +452,10 @@ function App() {
           <div className="ff-sidebar-studio-card">
             <div className="ff-sidebar-studio-pill">
               <span />
-              Workspace Active
+              {displayRole} Session
             </div>
-            <strong>Fitness Freak Studio</strong>
-            <p>Gym, Yoga & Personal Training operations portal.</p>
+            <strong>{displayName}</strong>
+            <p>{credentials.email}</p>
           </div>
 
           <button
@@ -415,8 +553,10 @@ function App() {
             >
               <span className="ff-user-avatar">{userInitial}</span>
               <span className="ff-user-meta">
-                <strong>Studio Account</strong>
-                <span title={credentials.email}>{credentials.email}</span>
+                <strong>{displayName}</strong>
+                <span title={credentials.email}>
+                  {displayRole} · {credentials.email}
+                </span>
               </span>
             </button>
           </div>
@@ -430,25 +570,62 @@ function App() {
             />
           )}
           {activePage === 'Clients' && (
-            <ClientsPage credentials={credentials} onToast={addToast} />
+            <ClientsPage
+              credentials={credentials}
+              currentUser={currentUser}
+              onToast={addToast}
+            />
           )}
           {activePage === 'Leads' && (
-            <LeadsPage credentials={credentials} onToast={addToast} />
+            <LeadsPage
+              credentials={credentials}
+              currentUser={currentUser}
+              onToast={addToast}
+            />
           )}
           {activePage === 'Staff' && (
-            <StaffPage credentials={credentials} onToast={addToast} />
+            isOwner || !currentUser ? (
+              <StaffPage credentials={credentials} onToast={addToast} />
+            ) : (
+              <AlertBanner
+                type="error"
+                title="Owner Access Required"
+                message="Staff management is restricted to the studio owner account."
+                action={
+                  <button
+                    type="button"
+                    className="ff-btn ff-btn-secondary ff-btn-sm"
+                    onClick={() => navigateTo('Dashboard')}
+                  >
+                    Back to Dashboard
+                  </button>
+                }
+              />
+            )
           )}
           {activePage === 'Memberships' && (
-            <MembershipsPage credentials={credentials} onToast={addToast} />
+            <MembershipsPage
+              credentials={credentials}
+              currentUser={currentUser}
+              onToast={addToast}
+            />
           )}
           {activePage === 'Payments' && (
-            <PaymentsPage credentials={credentials} onToast={addToast} />
+            <PaymentsPage
+              credentials={credentials}
+              currentUser={currentUser}
+              onToast={addToast}
+            />
           )}
           {activePage === 'Attendance' && (
             <AttendancePage credentials={credentials} onToast={addToast} />
           )}
           {activePage === 'Yoga Classes' && (
-            <YogaPage credentials={credentials} onToast={addToast} />
+            <YogaPage
+              credentials={credentials}
+              currentUser={currentUser}
+              onToast={addToast}
+            />
           )}
           {activePage === 'Personal Training' && (
             <PersonalTrainingPage credentials={credentials} onToast={addToast} />
@@ -484,29 +661,33 @@ function App() {
           </button>
         }
       >
-        <div className="ff-list-row" style={{ padding: '4px 0 16px' }}>
+        <div className="ff-list-row" style={{ paddingTop: 0 }}>
           <div className="ff-avatar-badge" style={{ width: '48px', height: '48px', fontSize: '18px' }}>
             {userInitial}
           </div>
           <div className="ff-list-main">
-            <strong>{credentials.email}</strong>
-            <span>Authenticated Studio Session</span>
+            <strong>{displayName}</strong>
+            <span>{credentials.email}</span>
           </div>
-          <StatusBadge status="ACTIVE" label="Signed In" />
+          <StatusBadge status="ACTIVE" label={displayRole} />
         </div>
 
         <div className="ff-detail-grid">
+          <div className="ff-detail-item">
+            <span>Role</span>
+            <strong>{displayRole}</strong>
+          </div>
+          <div className="ff-detail-item">
+            <span>Account Status</span>
+            <strong>{currentUser?.status || 'ACTIVE'}</strong>
+          </div>
           <div className="ff-detail-item span-full">
             <span>Signed-in Email</span>
             <strong>{credentials.email}</strong>
           </div>
-          <div className="ff-detail-item">
-            <span>Current View</span>
-            <strong>{activePage}</strong>
-          </div>
-          <div className="ff-detail-item">
-            <span>Authentication</span>
-            <strong>HTTP Basic (Session)</strong>
+          <div className="ff-detail-item span-full">
+            <span>Current Route</span>
+            <strong>{PAGE_TO_PATH[activePage] || '/dashboard'}</strong>
           </div>
         </div>
 
@@ -519,7 +700,7 @@ function App() {
           </div>
           <div className="ff-card-body" style={{ padding: '12px 16px' }}>
             <div className="ff-quick-grid">
-              {allNavItems.slice(0, 6).map((item) => {
+              {visibleNavItems.slice(0, 6).map((item) => {
                 const Icon = item.icon
                 return (
                   <button

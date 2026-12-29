@@ -1,5 +1,13 @@
-
 const API_BASE_URL = 'http://localhost:8081'
+
+function encodeBasicToken(email, password) {
+  const bytes = new TextEncoder().encode(`${email}:${password}`)
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  return btoa(binary)
+}
 
 async function apiRequest(endpoint, credentials, options = {}) {
   const headers = {
@@ -12,15 +20,23 @@ async function apiRequest(endpoint, credentials, options = {}) {
   }
 
   if (credentials?.email && credentials?.password) {
-    headers.Authorization = `Basic ${btoa(
-      `${credentials.email}:${credentials.password}`
+    headers.Authorization = `Basic ${encodeBasicToken(
+      credentials.email,
+      credentials.password
     )}`
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  })
+  let response
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    })
+  } catch {
+    throw new Error(
+      'Unable to reach the server. Please check that the backend is running.'
+    )
+  }
 
   if (!response.ok) {
     const errorText = await response.text()
@@ -37,7 +53,15 @@ async function apiRequest(endpoint, credentials, options = {}) {
       // Keep the original response text.
     }
 
-    throw new Error(message)
+    if (response.status === 401 && (!message || message === 'Unauthorized')) {
+      message = 'Invalid email or password, or your session has expired.'
+    } else if (response.status === 403 && (!message || message === 'Forbidden')) {
+      message = 'You do not have permission to perform this action.'
+    }
+
+    const err = new Error(message)
+    err.status = response.status
+    throw err
   }
 
   if (response.status === 204) {
@@ -57,6 +81,12 @@ async function apiRequest(endpoint, credentials, options = {}) {
   }
 }
 
+// Auth & Current User
+
+export function getCurrentUser(credentials) {
+  return apiRequest('/api/auth/me', credentials)
+}
+
 // Dashboard
 
 export function getDashboardSummary(credentials) {
@@ -66,10 +96,7 @@ export function getDashboardSummary(credentials) {
 // Reports
 
 export function getReports(credentials, from, to) {
-  return apiRequest(
-    `/api/reports?from=${from}&to=${to}`,
-    credentials
-  )
+  return apiRequest(`/api/reports?from=${from}&to=${to}`, credentials)
 }
 
 // Account Activation
@@ -116,6 +143,12 @@ export function reactivateClient(credentials, clientId) {
   })
 }
 
+export function resendClientInvitation(credentials, clientId) {
+  return apiRequest(`/api/clients/${clientId}/resend-invitation`, credentials, {
+    method: 'POST',
+  })
+}
+
 // Staff
 
 export function getStaff(credentials) {
@@ -126,6 +159,24 @@ export function createStaff(credentials, staffData) {
   return apiRequest('/api/staff', credentials, {
     method: 'POST',
     body: JSON.stringify(staffData),
+  })
+}
+
+export function resendStaffInvitation(credentials, staffId) {
+  return apiRequest(`/api/staff/${staffId}/resend-invitation`, credentials, {
+    method: 'POST',
+  })
+}
+
+export function deactivateStaff(credentials, staffId) {
+  return apiRequest(`/api/staff/${staffId}/deactivate`, credentials, {
+    method: 'PATCH',
+  })
+}
+
+export function reactivateStaff(credentials, staffId) {
+  return apiRequest(`/api/staff/${staffId}/reactivate`, credentials, {
+    method: 'PATCH',
   })
 }
 
@@ -162,10 +213,24 @@ export function getMembershipsByStatus(credentials, status) {
   return apiRequest(`/api/memberships/status/${status}`, credentials)
 }
 
+export function getClientMemberships(credentials, clientId) {
+  return apiRequest(`/api/memberships/client/${clientId}`, credentials)
+}
+
+export function cancelMembership(credentials, membershipId) {
+  return apiRequest(`/api/memberships/${membershipId}/cancel`, credentials, {
+    method: 'POST',
+  })
+}
+
 // Payments
 
 export function getPayments(credentials) {
   return apiRequest('/api/payments', credentials)
+}
+
+export function getPaymentsByMembership(credentials, membershipId) {
+  return apiRequest(`/api/payments/membership/${membershipId}`, credentials)
 }
 
 export function recordPayment(credentials, paymentData) {
@@ -183,6 +248,12 @@ export function authorizePartialPayment(credentials, membershipId) {
       method: 'POST',
     }
   )
+}
+
+export function refundPayment(credentials, paymentId) {
+  return apiRequest(`/api/payments/${paymentId}/refund`, credentials, {
+    method: 'POST',
+  })
 }
 
 // Attendance
@@ -238,6 +309,12 @@ export function deactivateYogaBatch(credentials, batchId) {
   })
 }
 
+export function activateYogaBatch(credentials, batchId) {
+  return apiRequest(`/api/yoga/batches/${batchId}/activate`, credentials, {
+    method: 'PATCH',
+  })
+}
+
 // Yoga Sessions
 
 export function getYogaSessions(credentials) {
@@ -273,8 +350,27 @@ export function getYogaBookings(credentials) {
   return apiRequest('/api/yoga/bookings', credentials)
 }
 
+export function createYogaBooking(credentials, bookingData) {
+  return apiRequest('/api/yoga/bookings', credentials, {
+    method: 'POST',
+    body: JSON.stringify(bookingData),
+  })
+}
+
 export function cancelYogaBooking(credentials, bookingId) {
   return apiRequest(`/api/yoga/bookings/${bookingId}/cancel`, credentials, {
+    method: 'PATCH',
+  })
+}
+
+export function attendYogaBooking(credentials, bookingId) {
+  return apiRequest(`/api/yoga/bookings/${bookingId}/attend`, credentials, {
+    method: 'PATCH',
+  })
+}
+
+export function noShowYogaBooking(credentials, bookingId) {
+  return apiRequest(`/api/yoga/bookings/${bookingId}/no-show`, credentials, {
     method: 'PATCH',
   })
 }
@@ -343,17 +439,30 @@ export function getLeads(credentials) {
   return apiRequest('/api/leads', credentials)
 }
 
-// Update lead status
+export function createLead(credentials, leadData) {
+  return apiRequest('/api/leads', credentials, {
+    method: 'POST',
+    body: JSON.stringify(leadData),
+  })
+}
+
 export function updateLeadStatus(leadId, status, credentials) {
   return apiRequest(`/api/leads/${leadId}/status`, credentials, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   })
 }
-// Assign lead to staff
+
+export function updateLeadFollowUp(leadId, followUpData, credentials) {
+  return apiRequest(`/api/leads/${leadId}/follow-up`, credentials, {
+    method: 'PATCH',
+    body: JSON.stringify(followUpData),
+  })
+}
+
 export function assignLeadToStaff(leadId, staffId, credentials) {
   return apiRequest(`/api/leads/${leadId}/assign`, credentials, {
     method: 'PATCH',
-    body: JSON.stringify({ staffId }),
+    body: JSON.stringify({ staffId: staffId || null }),
   })
 }
