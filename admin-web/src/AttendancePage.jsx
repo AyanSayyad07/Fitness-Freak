@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getAttendance,
   getActiveAttendance,
@@ -57,32 +57,57 @@ function AttendancePage({ credentials, onToast }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  async function loadData() {
+  const fetchAttendanceData = useCallback(async () => {
+    const [attendanceData, activeData, clientData] = await Promise.all([
+      getAttendance(credentials),
+      getActiveAttendance(credentials),
+      getClients(credentials),
+    ])
+
+    return {
+      attendance: attendanceData || [],
+      activeVisits: activeData || [],
+      clients: (clientData || []).filter((client) => client.status === 'ACTIVE'),
+    }
+  }, [credentials])
+
+  const loadData = useCallback(async () => {
     setLoading(true)
     setError('')
 
     try {
-      const [attendanceData, activeData, clientData] = await Promise.all([
-        getAttendance(credentials),
-        getActiveAttendance(credentials),
-        getClients(credentials),
-      ])
-
-      setAttendance(attendanceData || [])
-      setActiveVisits(activeData || [])
-      setClients(
-        (clientData || []).filter((client) => client.status === 'ACTIVE')
-      )
+      const data = await fetchAttendanceData()
+      setAttendance(data.attendance)
+      setActiveVisits(data.activeVisits)
+      setClients(data.clients)
     } catch (err) {
       setError(err.message || 'Unable to load attendance records.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [fetchAttendanceData])
 
   useEffect(() => {
-    loadData()
-  }, [])
+    let active = true
+    fetchAttendanceData()
+      .then((data) => {
+        if (!active) return
+        setAttendance(data.attendance)
+        setActiveVisits(data.activeVisits)
+        setClients(data.clients)
+        setError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(err.message || 'Unable to load attendance records.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [fetchAttendanceData])
 
   async function handleCheckIn(event) {
     event.preventDefault()
@@ -176,14 +201,13 @@ function AttendancePage({ credentials, onToast }) {
     })
   }, [attendance, search, statusFilter])
 
-  useEffect(() => {
-    setPage(1)
-  }, [search, statusFilter])
+  const totalPages = Math.max(1, Math.ceil(filteredAttendance.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
 
   const paginatedAttendance = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
+    const start = (safePage - 1) * PAGE_SIZE
     return filteredAttendance.slice(start, start + PAGE_SIZE)
-  }, [filteredAttendance, page])
+  }, [filteredAttendance, safePage])
 
   const completedVisits = attendance.filter((record) => record.checkOutAt).length
 
@@ -406,12 +430,18 @@ function AttendancePage({ credentials, onToast }) {
           <div className="ff-toolbar-left">
             <SearchInput
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
               placeholder="Search client, membership or staff..."
             />
             <FilterPills
               value={statusFilter}
-              onChange={setStatusFilter}
+              onChange={(value) => {
+                setStatusFilter(value)
+                setPage(1)
+              }}
               options={[
                 { value: 'ALL', label: 'All', count: attendance.length },
                 { value: 'ACTIVE', label: 'Inside', count: activeVisits.length },
@@ -470,7 +500,7 @@ function AttendancePage({ credentials, onToast }) {
             </div>
 
             <Pagination
-              currentPage={page}
+              currentPage={safePage}
               totalItems={filteredAttendance.length}
               pageSize={PAGE_SIZE}
               onPageChange={setPage}

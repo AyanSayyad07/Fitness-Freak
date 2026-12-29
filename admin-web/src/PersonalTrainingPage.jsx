@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getPersonalTrainingBookings,
   createPersonalTrainingBooking,
@@ -46,6 +46,7 @@ function PersonalTrainingPage({ credentials, onToast }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
+  const [now, setNow] = useState(() => Date.now())
   const [form, setForm] = useState({
     clientId: '',
     trainerId: '',
@@ -55,47 +56,73 @@ function PersonalTrainingPage({ credentials, onToast }) {
     notes: '',
   })
 
-  async function loadData(showLoader = true) {
-    if (showLoader) setLoading(true)
-    setError('')
+  const fetchPTData = useCallback(async () => {
+    const [bookingResult, clientResult, staffResult] =
+      await Promise.allSettled([
+        getPersonalTrainingBookings(credentials),
+        getClients(credentials),
+        getStaff(credentials),
+      ])
 
-    try {
-      const [bookingResult, clientResult, staffResult] =
-        await Promise.allSettled([
-          getPersonalTrainingBookings(credentials),
-          getClients(credentials),
-          getStaff(credentials),
-        ])
+    if (bookingResult.status === 'rejected') {
+      throw bookingResult.reason
+    }
 
-      if (bookingResult.status === 'rejected') {
-        throw bookingResult.reason
-      }
-
-      setBookings(
-        Array.isArray(bookingResult.value) ? bookingResult.value : []
-      )
-
-      setClients(
+    return {
+      bookings: Array.isArray(bookingResult.value) ? bookingResult.value : [],
+      clients:
         clientResult.status === 'fulfilled' && Array.isArray(clientResult.value)
           ? clientResult.value.filter((client) => client.status === 'ACTIVE')
-          : []
-      )
-
-      setStaff(
+          : [],
+      staff:
         staffResult.status === 'fulfilled' && Array.isArray(staffResult.value)
           ? staffResult.value.filter((person) => person.status === 'ACTIVE')
-          : []
-      )
-    } catch (err) {
-      setError(err.message || 'Unable to load Personal Training data.')
-    } finally {
-      if (showLoader) setLoading(false)
+          : [],
     }
-  }
+  }, [credentials])
+
+  const loadData = useCallback(
+    async (showLoader = true) => {
+      if (showLoader) setLoading(true)
+      setError('')
+
+      try {
+        const data = await fetchPTData()
+        setBookings(data.bookings)
+        setClients(data.clients)
+        setStaff(data.staff)
+        setNow(Date.now())
+      } catch (err) {
+        setError(err.message || 'Unable to load Personal Training data.')
+      } finally {
+        if (showLoader) setLoading(false)
+      }
+    },
+    [fetchPTData]
+  )
 
   useEffect(() => {
-    loadData()
-  }, [credentials])
+    let active = true
+    fetchPTData()
+      .then((data) => {
+        if (!active) return
+        setBookings(data.bookings)
+        setClients(data.clients)
+        setStaff(data.staff)
+        setNow(Date.now())
+        setError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(err.message || 'Unable to load Personal Training data.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [fetchPTData])
 
   function updateForm(event) {
     const { name, value } = event.target
@@ -210,8 +237,7 @@ function PersonalTrainingPage({ credentials, onToast }) {
     }).format(new Date(value))
   }
 
-  const today = studioDate(new Date())
-  const now = Date.now()
+  const today = studioDate(new Date(now))
 
   const counts = {
     total: bookings.length,
@@ -249,14 +275,13 @@ function PersonalTrainingPage({ credentials, onToast }) {
     })
   }, [bookings, filter, search])
 
-  useEffect(() => {
-    setPage(1)
-  }, [filter, search])
+  const totalPages = Math.max(1, Math.ceil(filteredBookings.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
 
   const paginatedBookings = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
+    const start = (safePage - 1) * PAGE_SIZE
     return filteredBookings.slice(start, start + PAGE_SIZE)
-  }, [filteredBookings, page])
+  }, [filteredBookings, safePage])
 
   const filters = [
     { value: 'ALL', label: 'All', count: counts.total },
@@ -476,12 +501,18 @@ function PersonalTrainingPage({ credentials, onToast }) {
           <div className="ff-toolbar-left">
             <SearchInput
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
               placeholder="Search client or trainer..."
             />
             <FilterPills
               value={filter}
-              onChange={setFilter}
+              onChange={(value) => {
+                setFilter(value)
+                setPage(1)
+              }}
               options={filters}
             />
           </div>
@@ -607,7 +638,7 @@ function PersonalTrainingPage({ credentials, onToast }) {
             </div>
 
             <Pagination
-              currentPage={page}
+              currentPage={safePage}
               totalItems={filteredBookings.length}
               pageSize={PAGE_SIZE}
               onPageChange={setPage}

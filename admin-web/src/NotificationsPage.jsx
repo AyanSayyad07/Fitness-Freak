@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getNotificationRecipients,
   getNotificationHistory,
@@ -60,28 +60,56 @@ function NotificationsPage({ credentials, onToast }) {
   const [success, setSuccess] = useState('')
   const [result, setResult] = useState(null)
 
-  async function loadData(showLoader = true) {
-    if (showLoader) setLoading(true)
-    setError('')
+  const fetchNotificationsData = useCallback(async () => {
+    const [recipientData, historyData] = await Promise.all([
+      getNotificationRecipients(credentials),
+      getNotificationHistory(credentials),
+    ])
 
-    try {
-      const [recipientData, historyData] = await Promise.all([
-        getNotificationRecipients(credentials),
-        getNotificationHistory(credentials),
-      ])
-
-      setRecipients(recipientData || [])
-      setHistory(historyData || [])
-    } catch (err) {
-      setError(err.message || 'Unable to load notifications.')
-    } finally {
-      if (showLoader) setLoading(false)
+    return {
+      recipients: recipientData || [],
+      history: historyData || [],
     }
-  }
+  }, [credentials])
+
+  const loadData = useCallback(
+    async (showLoader = true) => {
+      if (showLoader) setLoading(true)
+      setError('')
+
+      try {
+        const data = await fetchNotificationsData()
+        setRecipients(data.recipients)
+        setHistory(data.history)
+      } catch (err) {
+        setError(err.message || 'Unable to load notifications.')
+      } finally {
+        if (showLoader) setLoading(false)
+      }
+    },
+    [fetchNotificationsData]
+  )
 
   useEffect(() => {
-    loadData()
-  }, [credentials])
+    let active = true
+    fetchNotificationsData()
+      .then((data) => {
+        if (!active) return
+        setRecipients(data.recipients)
+        setHistory(data.history)
+        setError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(err.message || 'Unable to load notifications.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [fetchNotificationsData])
 
   const filteredRecipients = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -106,14 +134,13 @@ function NotificationsPage({ credentials, onToast }) {
     return history
   }, [history, historyFilter])
 
-  useEffect(() => {
-    setPage(1)
-  }, [historyFilter])
+  const totalPages = Math.max(1, Math.ceil(filteredHistory.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
 
   const paginatedHistory = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
+    const start = (safePage - 1) * PAGE_SIZE
     return filteredHistory.slice(start, start + PAGE_SIZE)
-  }, [filteredHistory, page])
+  }, [filteredHistory, safePage])
 
   function toggleClient(clientId) {
     setSelectedClients((current) =>
@@ -493,7 +520,10 @@ function NotificationsPage({ credentials, onToast }) {
         headerRight={
           <FilterPills
             value={historyFilter}
-            onChange={setHistoryFilter}
+            onChange={(value) => {
+              setHistoryFilter(value)
+              setPage(1)
+            }}
             options={[
               { value: 'ALL', label: 'All', count: history.length },
               { value: 'UNREAD', label: 'Unread', count: unreadCount },
@@ -561,7 +591,7 @@ function NotificationsPage({ credentials, onToast }) {
             </div>
 
             <Pagination
-              currentPage={page}
+              currentPage={safePage}
               totalItems={filteredHistory.length}
               pageSize={PAGE_SIZE}
               onPageChange={setPage}

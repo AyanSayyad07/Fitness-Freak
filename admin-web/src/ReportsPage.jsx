@@ -48,7 +48,7 @@ function ReportsPage({ credentials }) {
   const [from, setFrom] = useState(firstDay)
   const [to, setTo] = useState(today)
   const [report, setReport] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   async function loadReports(startDate = from, endDate = to) {
@@ -76,8 +76,24 @@ function ReportsPage({ credentials }) {
   }
 
   useEffect(() => {
-    loadReports(firstDay, today)
-  }, [credentials])
+    let active = true
+    getReports(credentials, firstDay, today)
+      .then((data) => {
+        if (!active) return
+        setReport(data)
+        setError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(err.message || 'Unable to load reports.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [credentials, firstDay, today])
 
   function applyPreset(daysBack) {
     const end = today

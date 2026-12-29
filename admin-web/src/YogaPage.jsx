@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getYogaBatches,
   createYogaBatch,
@@ -88,28 +88,40 @@ function YogaPage({ credentials, onToast }) {
     sessionDate: getToday(),
   })
 
-  async function loadData(showLoader = true) {
-    if (showLoader) setLoading(true)
-    setError('')
+  const fetchYogaData = useCallback(async () => {
+    const [batchData, sessionData, bookingData] = await Promise.all([
+      getYogaBatches(credentials),
+      getYogaSessions(credentials),
+      getYogaBookings(credentials),
+    ])
 
-    try {
-      const [batchData, sessionData, bookingData] = await Promise.all([
-        getYogaBatches(credentials),
-        getYogaSessions(credentials),
-        getYogaBookings(credentials),
-      ])
-
-      setBatches(Array.isArray(batchData) ? batchData : [])
-      setSessions(Array.isArray(sessionData) ? sessionData : [])
-      setBookings(Array.isArray(bookingData) ? bookingData : [])
-    } catch (err) {
-      setError(err.message || 'Unable to load yoga data.')
-    } finally {
-      if (showLoader) setLoading(false)
+    return {
+      batches: Array.isArray(batchData) ? batchData : [],
+      sessions: Array.isArray(sessionData) ? sessionData : [],
+      bookings: Array.isArray(bookingData) ? bookingData : [],
     }
-  }
+  }, [credentials])
 
-  async function loadStaff() {
+  const loadData = useCallback(
+    async (showLoader = true) => {
+      if (showLoader) setLoading(true)
+      setError('')
+
+      try {
+        const data = await fetchYogaData()
+        setBatches(data.batches)
+        setSessions(data.sessions)
+        setBookings(data.bookings)
+      } catch (err) {
+        setError(err.message || 'Unable to load yoga data.')
+      } finally {
+        if (showLoader) setLoading(false)
+      }
+    },
+    [fetchYogaData]
+  )
+
+  const loadStaff = useCallback(async () => {
     setStaffLoading(true)
     setStaffError('')
 
@@ -124,12 +136,47 @@ function YogaPage({ credentials, onToast }) {
     } finally {
       setStaffLoading(false)
     }
-  }
+  }, [credentials])
 
   useEffect(() => {
-    loadData()
-    loadStaff()
-  }, [credentials])
+    let active = true
+    fetchYogaData()
+      .then((data) => {
+        if (!active) return
+        setBatches(data.batches)
+        setSessions(data.sessions)
+        setBookings(data.bookings)
+        setError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(err.message || 'Unable to load yoga data.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    getStaff(credentials)
+      .then((data) => {
+        if (!active) return
+        setStaff(Array.isArray(data) ? data : [])
+        setStaffError('')
+      })
+      .catch(() => {
+        if (!active) return
+        setStaff([])
+        setStaffError(
+          'Staff list is available to the OWNER account only. You can still manage existing batches.'
+        )
+      })
+      .finally(() => {
+        if (active) setStaffLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [credentials, fetchYogaData])
 
   function updateBatchField(event) {
     const { name, value } = event.target
@@ -328,10 +375,6 @@ function YogaPage({ credentials, onToast }) {
     )
   }, [bookings, search])
 
-  useEffect(() => {
-    setPage(1)
-  }, [activeTab, search])
-
   const currentList =
     activeTab === 'Batches'
       ? filteredBatches
@@ -339,14 +382,18 @@ function YogaPage({ credentials, onToast }) {
         ? filteredSessions
         : filteredBookings
 
+  const totalPages = Math.max(1, Math.ceil(currentList.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+
   const paginatedList = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
+    const start = (safePage - 1) * PAGE_SIZE
     return currentList.slice(start, start + PAGE_SIZE)
-  }, [currentList, page])
+  }, [currentList, safePage])
 
   function changeTab(tab) {
     setActiveTab(tab)
     setSearch('')
+    setPage(1)
     setError('')
     setMessage('')
   }
@@ -659,7 +706,7 @@ function YogaPage({ credentials, onToast }) {
                     </div>
 
                     <Pagination
-                      currentPage={page}
+                      currentPage={safePage}
                       totalItems={filteredBatches.length}
                       pageSize={PAGE_SIZE}
                       onPageChange={setPage}
@@ -831,7 +878,7 @@ function YogaPage({ credentials, onToast }) {
                     </div>
 
                     <Pagination
-                      currentPage={page}
+                      currentPage={safePage}
                       totalItems={filteredSessions.length}
                       pageSize={PAGE_SIZE}
                       onPageChange={setPage}
@@ -921,7 +968,7 @@ function YogaPage({ credentials, onToast }) {
                   </div>
 
                   <Pagination
-                    currentPage={page}
+                    currentPage={safePage}
                     totalItems={filteredBookings.length}
                     pageSize={PAGE_SIZE}
                     onPageChange={setPage}

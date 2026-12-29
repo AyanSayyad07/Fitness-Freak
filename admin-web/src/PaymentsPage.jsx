@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getPayments,
   getMembershipsByStatus,
@@ -73,33 +73,58 @@ function PaymentsPage({ credentials, onToast }) {
   const [page, setPage] = useState(1)
   const [form, setForm] = useState(emptyForm)
 
-  async function loadData() {
+  const fetchPaymentsData = useCallback(async () => {
+    const [paymentData, pendingMemberships, activeMemberships] =
+      await Promise.all([
+        getPayments(credentials),
+        getMembershipsByStatus(credentials, 'PENDING'),
+        getMembershipsByStatus(credentials, 'ACTIVE'),
+      ])
+
+    return {
+      payments: paymentData || [],
+      memberships: [
+        ...(pendingMemberships || []),
+        ...(activeMemberships || []),
+      ],
+    }
+  }, [credentials])
+
+  const loadData = useCallback(async () => {
     setLoading(true)
     setError('')
 
     try {
-      const [paymentData, pendingMemberships, activeMemberships] =
-        await Promise.all([
-          getPayments(credentials),
-          getMembershipsByStatus(credentials, 'PENDING'),
-          getMembershipsByStatus(credentials, 'ACTIVE'),
-        ])
-
-      setPayments(paymentData || [])
-      setMemberships([
-        ...(pendingMemberships || []),
-        ...(activeMemberships || []),
-      ])
+      const data = await fetchPaymentsData()
+      setPayments(data.payments)
+      setMemberships(data.memberships)
     } catch (err) {
       setError(err.message || 'Unable to load payment information.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [fetchPaymentsData])
 
   useEffect(() => {
-    loadData()
-  }, [])
+    let active = true
+    fetchPaymentsData()
+      .then((data) => {
+        if (!active) return
+        setPayments(data.payments)
+        setMemberships(data.memberships)
+        setError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(err.message || 'Unable to load payment information.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [fetchPaymentsData])
 
   const payableMemberships = memberships.filter(
     (membership) =>
@@ -233,14 +258,13 @@ function PaymentsPage({ credentials, onToast }) {
     })
   }, [payments, search, statusFilter])
 
-  useEffect(() => {
-    setPage(1)
-  }, [search, statusFilter])
+  const totalPages = Math.max(1, Math.ceil(filteredPayments.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
 
   const paginatedPayments = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
+    const start = (safePage - 1) * PAGE_SIZE
     return filteredPayments.slice(start, start + PAGE_SIZE)
-  }, [filteredPayments, page])
+  }, [filteredPayments, safePage])
 
   const totalCollected = payments
     .filter((payment) => payment.paymentStatus === 'COMPLETED')
@@ -338,12 +362,18 @@ function PaymentsPage({ credentials, onToast }) {
           <div className="ff-toolbar-left">
             <SearchInput
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
               placeholder="Search client, reference or method..."
             />
             <FilterPills
               value={statusFilter}
-              onChange={setStatusFilter}
+              onChange={(value) => {
+                setStatusFilter(value)
+                setPage(1)
+              }}
               options={['ALL', 'COMPLETED', 'PENDING', 'FAILED', 'REFUNDED'].map(
                 (status) => ({
                   value: status,
@@ -415,7 +445,7 @@ function PaymentsPage({ credentials, onToast }) {
             </div>
 
             <Pagination
-              currentPage={page}
+              currentPage={safePage}
               totalItems={filteredPayments.length}
               pageSize={PAGE_SIZE}
               onPageChange={setPage}

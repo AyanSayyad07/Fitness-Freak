@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getClients,
   getMembershipPlans,
@@ -90,45 +90,72 @@ function MembershipsPage({ credentials, onToast }) {
 
   const [planForm, setPlanForm] = useState(emptyPlan)
 
-  async function loadData() {
-    setLoading(true)
-    setError('')
+  const fetchMembershipData = useCallback(async () => {
+    const [
+      clientData,
+      planData,
+      pendingData,
+      activeData,
+      expiredData,
+      cancelledData,
+    ] = await Promise.all([
+      getClients(credentials),
+      getMembershipPlans(credentials),
+      getMembershipsByStatus(credentials, 'PENDING'),
+      getMembershipsByStatus(credentials, 'ACTIVE'),
+      getMembershipsByStatus(credentials, 'EXPIRED'),
+      getMembershipsByStatus(credentials, 'CANCELLED'),
+    ])
 
-    try {
-      const [
-        clientData,
-        planData,
-        pendingData,
-        activeData,
-        expiredData,
-        cancelledData,
-      ] = await Promise.all([
-        getClients(credentials),
-        getMembershipPlans(credentials),
-        getMembershipsByStatus(credentials, 'PENDING'),
-        getMembershipsByStatus(credentials, 'ACTIVE'),
-        getMembershipsByStatus(credentials, 'EXPIRED'),
-        getMembershipsByStatus(credentials, 'CANCELLED'),
-      ])
-
-      setClients(clientData.filter((client) => client.status === 'ACTIVE'))
-      setPlans(planData)
-      setMemberships([
+    return {
+      clients: clientData.filter((client) => client.status === 'ACTIVE'),
+      plans: planData,
+      memberships: [
         ...pendingData,
         ...activeData,
         ...expiredData,
         ...cancelledData,
-      ])
+      ],
+    }
+  }, [credentials])
+
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    setError('')
+
+    try {
+      const data = await fetchMembershipData()
+      setClients(data.clients)
+      setPlans(data.plans)
+      setMemberships(data.memberships)
     } catch (err) {
       setError(err.message || 'Unable to load membership data.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [fetchMembershipData])
 
   useEffect(() => {
-    loadData()
-  }, [])
+    let active = true
+    fetchMembershipData()
+      .then((data) => {
+        if (!active) return
+        setClients(data.clients)
+        setPlans(data.plans)
+        setMemberships(data.memberships)
+        setError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(err.message || 'Unable to load membership data.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [fetchMembershipData])
 
   function openAssignForm() {
     setAssignmentForm({
@@ -237,14 +264,13 @@ function MembershipsPage({ credentials, onToast }) {
     })
   }, [memberships, search, statusFilter])
 
-  useEffect(() => {
-    setPage(1)
-  }, [search, statusFilter, activeTab])
+  const totalPages = Math.max(1, Math.ceil(filteredMemberships.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
 
   const paginatedMemberships = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
+    const start = (safePage - 1) * PAGE_SIZE
     return filteredMemberships.slice(start, start + PAGE_SIZE)
-  }, [filteredMemberships, page])
+  }, [filteredMemberships, safePage])
 
   const statusCounts = {
     ALL: memberships.length,
@@ -342,7 +368,10 @@ function MembershipsPage({ credentials, onToast }) {
           role="tab"
           aria-selected={activeTab === 'MEMBERSHIPS'}
           className={`ff-tab ${activeTab === 'MEMBERSHIPS' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab('MEMBERSHIPS')}
+          onClick={() => {
+            setActiveTab('MEMBERSHIPS')
+            setPage(1)
+          }}
         >
           Client Memberships
           <span className="ff-tab-count">{memberships.length}</span>
@@ -353,7 +382,10 @@ function MembershipsPage({ credentials, onToast }) {
           role="tab"
           aria-selected={activeTab === 'PLANS'}
           className={`ff-tab ${activeTab === 'PLANS' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab('PLANS')}
+          onClick={() => {
+            setActiveTab('PLANS')
+            setPage(1)
+          }}
         >
           Membership Plans
           <span className="ff-tab-count">{plans.length}</span>
@@ -369,12 +401,18 @@ function MembershipsPage({ credentials, onToast }) {
             <div className="ff-toolbar-left">
               <SearchInput
                 value={search}
-                onChange={setSearch}
+                onChange={(value) => {
+                  setSearch(value)
+                  setPage(1)
+                }}
                 placeholder="Search client or plan..."
               />
               <FilterPills
                 value={statusFilter}
-                onChange={setStatusFilter}
+                onChange={(value) => {
+                  setStatusFilter(value)
+                  setPage(1)
+                }}
                 options={['ALL', 'PENDING', 'ACTIVE', 'EXPIRED', 'CANCELLED'].map(
                   (status) => ({
                     value: status,
@@ -463,7 +501,7 @@ function MembershipsPage({ credentials, onToast }) {
               </div>
 
               <Pagination
-                currentPage={page}
+                currentPage={safePage}
                 totalItems={filteredMemberships.length}
                 pageSize={PAGE_SIZE}
                 onPageChange={setPage}
