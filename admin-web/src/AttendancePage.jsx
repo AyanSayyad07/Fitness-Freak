@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from 'react'
 import {
   getAttendance,
@@ -7,6 +6,28 @@ import {
   checkInClient,
   checkOutClient,
 } from './services/api'
+import {
+  AttendanceIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  RefreshIcon,
+  SearchIcon,
+} from './components/Icons'
+import {
+  AlertBanner,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  FilterPills,
+  LoadingState,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  StatCard,
+  StatusBadge,
+} from './components/UI'
+
+const PAGE_SIZE = 10
 
 function formatDateTime(value) {
   if (!value) return '—'
@@ -20,17 +41,19 @@ function formatDateTime(value) {
   })
 }
 
-function AttendancePage({ credentials }) {
+function AttendancePage({ credentials, onToast }) {
   const [attendance, setAttendance] = useState([])
   const [activeVisits, setActiveVisits] = useState([])
   const [clients, setClients] = useState([])
   const [search, setSearch] = useState('')
   const [checkInSearch, setCheckInSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [page, setPage] = useState(1)
   const [selectedClient, setSelectedClient] = useState('')
   const [notes, setNotes] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [checkoutTarget, setCheckoutTarget] = useState(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -48,9 +71,7 @@ function AttendancePage({ credentials }) {
       setAttendance(attendanceData || [])
       setActiveVisits(activeData || [])
       setClients(
-        (clientData || []).filter(
-          (client) => client.status === 'ACTIVE'
-        )
+        (clientData || []).filter((client) => client.status === 'ACTIVE')
       )
     } catch (err) {
       setError(err.message || 'Unable to load attendance records.')
@@ -78,7 +99,9 @@ function AttendancePage({ credentials }) {
     try {
       await checkInClient(credentials, selectedClient, notes.trim())
 
-      setSuccess('Client checked in successfully.')
+      const msg = 'Client checked in successfully.'
+      setSuccess(msg)
+      onToast?.(msg, 'success')
       setSelectedClient('')
       setCheckInSearch('')
       setNotes('')
@@ -91,12 +114,9 @@ function AttendancePage({ credentials }) {
     }
   }
 
-  async function handleCheckOut(client) {
-    const confirmed = window.confirm(
-      `Check out ${client.clientName}?`
-    )
-
-    if (!confirmed) return
+  async function confirmCheckOut() {
+    if (!checkoutTarget) return
+    const client = checkoutTarget
 
     setSaving(true)
     setError('')
@@ -104,11 +124,14 @@ function AttendancePage({ credentials }) {
 
     try {
       await checkOutClient(credentials, client.clientId)
-
-      setSuccess(`${client.clientName} checked out successfully.`)
+      const msg = `${client.clientName} checked out successfully.`
+      setSuccess(msg)
+      onToast?.(msg, 'success')
+      setCheckoutTarget(null)
       await loadData()
     } catch (err) {
       setError(err.message || 'Unable to check out client.')
+      setCheckoutTarget(null)
     } finally {
       setSaving(false)
     }
@@ -124,7 +147,6 @@ function AttendancePage({ credentials }) {
 
   const filteredEligibleClients = useMemo(() => {
     const searchText = checkInSearch.trim().toLowerCase()
-
     if (!searchText) return []
 
     return eligibleClients.filter(
@@ -154,207 +176,203 @@ function AttendancePage({ credentials }) {
     })
   }, [attendance, search, statusFilter])
 
-  const completedVisits = attendance.filter(
-    (record) => record.checkOutAt
-  ).length
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter])
+
+  const paginatedAttendance = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredAttendance.slice(start, start + PAGE_SIZE)
+  }, [filteredAttendance, page])
+
+  const completedVisits = attendance.filter((record) => record.checkOutAt).length
 
   return (
-    <section className="attendance-modern">
-      <div className="attendance-page-header">
-        <div>
-          <span className="attendance-eyebrow">STUDIO ACTIVITY</span>
-          <h2>Attendance</h2>
-          <p>Manage client check-ins, monitor active visits and review attendance history.</p>
-        </div>
-
-        <button
-          className="attendance-refresh-button"
-          onClick={loadData}
-          disabled={loading || saving}
-        >
-          <span>↻</span> Refresh
-        </button>
-      </div>
+    <div className="ff-page-stack">
+      <PageHeader
+        eyebrow="Studio Activity"
+        title="Attendance"
+        subtitle="Manage client check-ins, monitor active visits, and review attendance history."
+        actions={
+          <button
+            type="button"
+            className="ff-btn ff-btn-secondary"
+            onClick={loadData}
+            disabled={loading || saving}
+          >
+            <RefreshIcon size={15} />
+            Refresh
+          </button>
+        }
+      />
 
       {error && (
-        <div className="attendance-alert attendance-alert-error">
-          <span>!</span>
-          {error}
-        </div>
+        <AlertBanner type="error" message={error} onDismiss={() => setError('')} />
       )}
-
       {success && (
-        <div className="attendance-alert attendance-alert-success">
-          <span>✓</span>
-          {success}
-        </div>
+        <AlertBanner type="success" message={success} onDismiss={() => setSuccess('')} />
       )}
 
-      <section className="attendance-stats-grid">
-        <div className="attendance-stat-card">
-          <div className="attendance-stat-top">
-            <span className="attendance-stat-icon attendance-purple">◷</span>
-            <span className="attendance-stat-caption">ALL RECORDS</span>
-          </div>
-          <strong>{attendance.length}</strong>
-          <span className="attendance-stat-label">Total Visits</span>
-          <p>Recorded attendance entries</p>
-        </div>
-
-        <div className="attendance-stat-card">
-          <div className="attendance-stat-top">
-            <span className="attendance-stat-icon attendance-green">✓</span>
-            <span className="attendance-stat-caption">LIVE ACTIVITY</span>
-          </div>
-          <strong>{activeVisits.length}</strong>
-          <span className="attendance-stat-label">Currently Inside</span>
-          <p>Clients currently at the studio</p>
-        </div>
-
-        <div className="attendance-stat-card">
-          <div className="attendance-stat-top">
-            <span className="attendance-stat-icon attendance-blue">↗</span>
-            <span className="attendance-stat-caption">CHECKED OUT</span>
-          </div>
-          <strong>{completedVisits}</strong>
-          <span className="attendance-stat-label">Completed Visits</span>
-          <p>Visits with completed check-out</p>
-        </div>
+      <section className="ff-stats-grid cols-3">
+        <StatCard
+          featured
+          label="Currently Inside"
+          value={activeVisits.length}
+          description="Clients currently at the studio"
+          icon={<CheckCircleIcon size={19} />}
+          badge={{ text: 'Live' }}
+        />
+        <StatCard
+          label="Total Visits"
+          value={attendance.length}
+          description="All recorded attendance entries"
+          icon={<AttendanceIcon size={19} />}
+          tone="purple"
+        />
+        <StatCard
+          label="Completed Visits"
+          value={completedVisits}
+          description="Visits with completed check-out"
+          icon={<CheckIcon size={19} />}
+          tone="green"
+          badge={{ text: 'Checked Out', tone: 'success' }}
+        />
       </section>
 
-      <section className="attendance-panel attendance-checkin-panel">
-        <div className="attendance-panel-heading">
-          <div>
-            <span className="attendance-section-kicker">QUICK ACTION</span>
-            <h3>Client Check-In</h3>
-            <p>Find an active client and record their arrival.</p>
+      <Card
+        eyebrow="Quick Action"
+        title="Client Check-In"
+        subtitle="Find an active member and record their studio arrival."
+      >
+        <form onSubmit={handleCheckIn}>
+          <div className="ff-form-grid">
+            <div className="ff-field ff-autocomplete">
+              <label htmlFor="attendance-client-search">Search Client *</label>
+              <input
+                id="attendance-client-search"
+                className="ff-input"
+                type="search"
+                value={checkInSearch}
+                onChange={(event) => {
+                  setCheckInSearch(event.target.value)
+                  setSelectedClient('')
+                }}
+                placeholder="Enter client name or email..."
+                autoComplete="off"
+              />
+
+              {checkInSearch.trim() && !selectedClient && (
+                <div className="ff-autocomplete-list">
+                  {filteredEligibleClients.length > 0 ? (
+                    filteredEligibleClients.map((client) => (
+                      <button
+                        key={client.id}
+                        type="button"
+                        className="ff-autocomplete-item"
+                        onClick={() => {
+                          setSelectedClient(String(client.id))
+                          setCheckInSearch(client.fullName)
+                        }}
+                      >
+                        <span className="ff-avatar-badge">
+                          {(client.fullName || '?').charAt(0).toUpperCase()}
+                        </span>
+                        <span className="ff-autocomplete-item-info">
+                          <strong>{client.fullName}</strong>
+                          <small>{client.email}</small>
+                        </span>
+                        <span className="ff-btn ff-btn-soft ff-btn-sm">
+                          Select
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="ff-chart-empty" style={{ padding: '16px' }}>
+                      No matching available clients found.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {selectedClient && (
+                <span className="ff-selected-chip">
+                  <CheckIcon size={13} />
+                  Selected: {checkInSearch}
+                </span>
+              )}
+            </div>
+
+            <div className="ff-field">
+              <label htmlFor="attendance-notes">
+                Notes <span>(Optional)</span>
+              </label>
+              <input
+                id="attendance-notes"
+                className="ff-input"
+                type="text"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Add attendance notes..."
+                maxLength={2000}
+              />
+            </div>
           </div>
-          <span className="attendance-heading-icon">＋</span>
-        </div>
 
-        <form className="attendance-checkin-form" onSubmit={handleCheckIn}>
-          <div className="attendance-field attendance-client-search-field">
-            <label htmlFor="attendance-client-search">Search Client</label>
-            <input
-              id="attendance-client-search"
-              type="search"
-              value={checkInSearch}
-              onChange={(event) => {
-                setCheckInSearch(event.target.value)
-                setSelectedClient('')
-              }}
-              placeholder="Enter client name or email..."
-              autoComplete="off"
-            />
+          {eligibleClients.length === 0 && !loading && (
+            <p className="ff-field-hint" style={{ marginTop: '10px', marginBottom: 0 }}>
+              All active clients are currently checked in, or no active clients are available.
+            </p>
+          )}
 
-            {checkInSearch.trim() && !selectedClient && (
-              <div className="attendance-client-results">
-                {filteredEligibleClients.length > 0 ? (
-                  filteredEligibleClients.map((client) => (
-                    <button
-                      key={client.id}
-                      type="button"
-                      className="attendance-client-result"
-                      onClick={() => {
-                        setSelectedClient(String(client.id))
-                        setCheckInSearch(client.fullName)
-                      }}
-                    >
-                      <span className="attendance-client-avatar">
-                        {(client.fullName || '?').charAt(0).toUpperCase()}
-                      </span>
-                      <span className="attendance-client-result-details">
-                        <strong>{client.fullName}</strong>
-                        <small>{client.email}</small>
-                      </span>
-                      <span className="attendance-select-indicator">Select</span>
-                    </button>
-                  ))
-                ) : (
-                  <div className="attendance-no-results">
-                    No matching available clients found.
-                  </div>
-                )}
-              </div>
-            )}
-
-            {selectedClient && (
-              <div className="attendance-selected-client">
-                <span>✓</span>
-                Selected: {checkInSearch}
-              </div>
-            )}
+          <div className="ff-form-actions">
+            <button
+              type="submit"
+              className="ff-btn ff-btn-primary"
+              disabled={saving || loading || !selectedClient}
+            >
+              <CheckIcon size={16} />
+              {saving ? 'Processing...' : 'Check In Client'}
+            </button>
           </div>
-
-          <div className="attendance-field">
-            <label htmlFor="attendance-notes">Notes <span>(Optional)</span></label>
-            <input
-              id="attendance-notes"
-              type="text"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              placeholder="Add attendance notes..."
-              maxLength="2000"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="attendance-checkin-button"
-            disabled={saving || loading || !selectedClient}
-          >
-            {saving ? 'Processing...' : '✓ Check In Client'}
-          </button>
         </form>
+      </Card>
 
-        {eligibleClients.length === 0 && !loading && (
-          <p className="attendance-info-message">
-            All active clients are currently checked in, or no active clients are available.
-          </p>
-        )}
-      </section>
-
-      <section className="attendance-panel">
-        <div className="attendance-panel-heading">
-          <div>
-            <span className="attendance-section-kicker">LIVE STATUS</span>
-            <h3>Currently Inside</h3>
-            <p>Clients who have checked in but not checked out.</p>
-          </div>
-
-          <span className="attendance-live-count">
-            <span></span>
-            {activeVisits.length} Inside
-          </span>
-        </div>
-
+      <Card
+        eyebrow="Live Status"
+        title="Currently Inside"
+        subtitle="Clients who have checked in and are currently on-site."
+        headerRight={
+          <StatusBadge
+            status="ACTIVE"
+            label={`${activeVisits.length} Inside`}
+          />
+        }
+      >
         {loading ? (
-          <div className="attendance-empty-state">
-            <p>Loading active visits...</p>
-          </div>
+          <LoadingState message="Loading active visits..." rows={3} />
         ) : activeVisits.length === 0 ? (
-          <div className="attendance-empty-state">
-            <span className="attendance-empty-symbol">✓</span>
-            <strong>No active visits</strong>
-            <p>There are currently no clients checked in at the studio.</p>
-          </div>
+          <EmptyState
+            icon={<CheckCircleIcon size={22} />}
+            title="No active visits"
+            description="There are currently no clients checked in at the studio."
+          />
         ) : (
-          <div className="attendance-table-wrapper">
-            <table className="attendance-table">
+          <div className="ff-table-wrap">
+            <table className="ff-table">
               <thead>
                 <tr>
-                  <th>CLIENT</th>
-                  <th>MEMBERSHIP</th>
-                  <th>CHECK-IN TIME</th>
-                  <th>CHECKED IN BY</th>
-                  <th>ACTION</th>
+                  <th>Client</th>
+                  <th>Membership</th>
+                  <th>Check-In Time</th>
+                  <th>Checked In By</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {activeVisits.map((visit) => (
                   <tr key={visit.id}>
                     <td>
-                      <strong className="attendance-client-name">
+                      <strong style={{ color: 'var(--ff-text-primary)' }}>
                         {visit.clientName}
                       </strong>
                     </td>
@@ -363,8 +381,9 @@ function AttendancePage({ credentials }) {
                     <td>{visit.checkedInByName || '—'}</td>
                     <td>
                       <button
-                        className="attendance-checkout-button"
-                        onClick={() => handleCheckOut(visit)}
+                        type="button"
+                        className="ff-btn ff-btn-secondary ff-btn-sm"
+                        onClick={() => setCheckoutTarget(visit)}
                         disabled={saving}
                       >
                         Check Out
@@ -376,108 +395,101 @@ function AttendancePage({ credentials }) {
             </table>
           </div>
         )}
-      </section>
+      </Card>
 
-      <section className="attendance-panel attendance-history-panel">
-        <div className="attendance-panel-heading attendance-history-heading">
-          <div>
-            <span className="attendance-section-kicker">VISIT RECORDS</span>
-            <h3>Attendance History</h3>
-            <p>Review previous and currently active gym visits.</p>
-          </div>
-          <span className="attendance-history-total">
-            {filteredAttendance.length} Records
-          </span>
-        </div>
-
-        <div className="attendance-history-controls">
-          <div className="attendance-history-search">
-            <span>⌕</span>
-            <input
-              type="search"
-              placeholder="Search client, membership or staff..."
+      <Card
+        eyebrow="Visit Records"
+        title="Attendance History"
+        subtitle={`Showing ${filteredAttendance.length} visit records`}
+      >
+        <div className="ff-toolbar">
+          <div className="ff-toolbar-left">
+            <SearchInput
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={setSearch}
+              placeholder="Search client, membership or staff..."
             />
-          </div>
-
-          <div className="attendance-filter-row">
-            <button
-              className={statusFilter === 'ALL' ? 'selected' : ''}
-              onClick={() => setStatusFilter('ALL')}
-            >
-              All <span>{attendance.length}</span>
-            </button>
-            <button
-              className={statusFilter === 'ACTIVE' ? 'selected' : ''}
-              onClick={() => setStatusFilter('ACTIVE')}
-            >
-              Inside <span>{activeVisits.length}</span>
-            </button>
-            <button
-              className={statusFilter === 'COMPLETED' ? 'selected' : ''}
-              onClick={() => setStatusFilter('COMPLETED')}
-            >
-              Completed <span>{completedVisits}</span>
-            </button>
+            <FilterPills
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'ALL', label: 'All', count: attendance.length },
+                { value: 'ACTIVE', label: 'Inside', count: activeVisits.length },
+                { value: 'COMPLETED', label: 'Completed', count: completedVisits },
+              ]}
+            />
           </div>
         </div>
 
         {loading ? (
-          <div className="attendance-empty-state">
-            <p>Loading attendance history...</p>
-          </div>
+          <LoadingState message="Loading attendance history..." rows={5} />
         ) : filteredAttendance.length === 0 ? (
-          <div className="attendance-empty-state">
-            <span className="attendance-empty-symbol">⌕</span>
-            <strong>No matching attendance records</strong>
-            <p>Try changing your search or selecting another filter.</p>
-          </div>
+          <EmptyState
+            icon={<SearchIcon size={22} />}
+            title="No matching attendance records"
+            description="Try changing your search or selecting another filter."
+          />
         ) : (
-          <div className="attendance-table-wrapper">
-            <table className="attendance-table attendance-history-table">
-              <thead>
-                <tr>
-                  <th>CLIENT</th>
-                  <th>MEMBERSHIP</th>
-                  <th>CHECK-IN</th>
-                  <th>CHECK-OUT</th>
-                  <th>CHECKED IN BY</th>
-                  <th>CHECKED OUT BY</th>
-                  <th>STATUS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredAttendance.map((record) => (
-                  <tr key={record.id}>
-                    <td>
-                      <strong className="attendance-client-name">
-                        {record.clientName}
-                      </strong>
-                    </td>
-                    <td>{record.membershipPlanName || '—'}</td>
-                    <td>{formatDateTime(record.checkInAt)}</td>
-                    <td>{formatDateTime(record.checkOutAt)}</td>
-                    <td>{record.checkedInByName || '—'}</td>
-                    <td>{record.checkedOutByName || '—'}</td>
-                    <td>
-                      <span
-                        className={`attendance-status ${
-                          record.checkOutAt ? 'completed' : 'inside'
-                        }`}
-                      >
-                        <span></span>
-                        {record.checkOutAt ? 'Completed' : 'Inside'}
-                      </span>
-                    </td>
+          <>
+            <div className="ff-table-wrap">
+              <table className="ff-table">
+                <thead>
+                  <tr>
+                    <th>Client</th>
+                    <th>Membership</th>
+                    <th>Check-In</th>
+                    <th>Check-Out</th>
+                    <th>Checked In By</th>
+                    <th>Checked Out By</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {paginatedAttendance.map((record) => (
+                    <tr key={record.id}>
+                      <td>
+                        <strong style={{ color: 'var(--ff-text-primary)' }}>
+                          {record.clientName}
+                        </strong>
+                      </td>
+                      <td>{record.membershipPlanName || '—'}</td>
+                      <td>{formatDateTime(record.checkInAt)}</td>
+                      <td>{formatDateTime(record.checkOutAt)}</td>
+                      <td>{record.checkedInByName || '—'}</td>
+                      <td>{record.checkedOutByName || '—'}</td>
+                      <td>
+                        <StatusBadge
+                          status={record.checkOutAt ? 'COMPLETED' : 'ACTIVE'}
+                          label={record.checkOutAt ? 'Completed' : 'Inside'}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination
+              currentPage={page}
+              totalItems={filteredAttendance.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          </>
         )}
-      </section>
-    </section>
+      </Card>
+
+      <ConfirmDialog
+        open={Boolean(checkoutTarget)}
+        title="Check Out Client"
+        message={`Check out ${checkoutTarget?.clientName}?`}
+        confirmLabel="Check Out"
+        tone="primary"
+        loading={saving}
+        onConfirm={confirmCheckOut}
+        onCancel={() => setCheckoutTarget(null)}
+      />
+    </div>
   )
 }
 

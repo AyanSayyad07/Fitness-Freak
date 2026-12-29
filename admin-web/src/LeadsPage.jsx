@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getLeads,
   getStaff,
@@ -44,7 +44,7 @@ function LeadsPage({ credentials, onToast }) {
   const [updateError, setUpdateError] = useState('')
   const [selectedLead, setSelectedLead] = useState(null)
 
-  async function loadLeads() {
+  const loadLeads = useCallback(async () => {
     setLoading(true)
     setError('')
 
@@ -56,27 +56,42 @@ function LeadsPage({ credentials, onToast }) {
     } finally {
       setLoading(false)
     }
-  }
-
-  async function loadAssignableStaff() {
-    try {
-      const data = await getStaff(credentials)
-      const activeStaff = Array.isArray(data)
-        ? data.filter((member) => member.status === 'ACTIVE')
-        : []
-
-      setStaff(activeStaff)
-      setCanAssign(true)
-    } catch {
-      // STAFF accounts cannot access the OWNER-only staff endpoint.
-      setStaff([])
-      setCanAssign(false)
-    }
-  }
+  }, [credentials])
 
   useEffect(() => {
-    loadLeads()
-    loadAssignableStaff()
+    let active = true
+    getLeads(credentials)
+      .then((data) => {
+        if (!active) return
+        setLeads(Array.isArray(data) ? data : [])
+        setError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(err.message || 'Unable to load enquiries.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    getStaff(credentials)
+      .then((data) => {
+        if (!active) return
+        const activeStaff = Array.isArray(data)
+          ? data.filter((member) => member.status === 'ACTIVE')
+          : []
+        setStaff(activeStaff)
+        setCanAssign(true)
+      })
+      .catch(() => {
+        if (!active) return
+        setStaff([])
+        setCanAssign(false)
+      })
+
+    return () => {
+      active = false
+    }
   }, [credentials])
 
   async function handleStatusChange(leadId, status) {
@@ -148,14 +163,13 @@ function LeadsPage({ credentials, onToast }) {
     })
   }, [leads, filter, search])
 
-  useEffect(() => {
-    setPage(1)
-  }, [filter, search])
+  const totalPages = Math.max(1, Math.ceil(filteredLeads.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
 
   const paginatedLeads = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
+    const start = (safePage - 1) * PAGE_SIZE
     return filteredLeads.slice(start, start + PAGE_SIZE)
-  }, [filteredLeads, page])
+  }, [filteredLeads, safePage])
 
   function formatInterest(value) {
     if (!value) return 'Not specified'
@@ -234,12 +248,18 @@ function LeadsPage({ credentials, onToast }) {
           <div className="ff-toolbar-left">
             <SearchInput
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
               placeholder="Search name, phone, email or interest..."
             />
             <FilterPills
               value={filter}
-              onChange={setFilter}
+              onChange={(value) => {
+                setFilter(value)
+                setPage(1)
+              }}
               options={[
                 { value: 'ALL', label: 'All', count: counts.total },
                 { value: 'NEW', label: 'New', count: counts.new },
@@ -385,7 +405,7 @@ function LeadsPage({ credentials, onToast }) {
             </div>
 
             <Pagination
-              currentPage={page}
+              currentPage={safePage}
               totalItems={filteredLeads.length}
               pageSize={PAGE_SIZE}
               onPageChange={setPage}

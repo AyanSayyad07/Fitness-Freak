@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getClients,
   createClient,
@@ -65,7 +65,7 @@ function ClientsPage({ credentials, onToast }) {
   const [formError, setFormError] = useState('')
   const [success, setSuccess] = useState('')
 
-  async function loadClients() {
+  const loadClients = useCallback(async () => {
     setLoading(true)
     setError('')
 
@@ -77,11 +77,27 @@ function ClientsPage({ credentials, onToast }) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [credentials])
 
   useEffect(() => {
-    loadClients()
-  }, [])
+    let active = true
+    getClients(credentials)
+      .then((data) => {
+        if (!active) return
+        setClients(Array.isArray(data) ? data : [])
+        setError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(err.message || 'Unable to load clients.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [credentials])
 
   function openAddForm() {
     setForm(emptyForm)
@@ -213,14 +229,13 @@ function ClientsPage({ credentials, onToast }) {
     })
   }, [clients, search, statusFilter, sortAsc])
 
-  useEffect(() => {
-    setPage(1)
-  }, [search, statusFilter])
+  const totalPages = Math.max(1, Math.ceil(filteredClients.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
 
   const paginatedClients = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
+    const start = (safePage - 1) * PAGE_SIZE
     return filteredClients.slice(start, start + PAGE_SIZE)
-  }, [filteredClients, page])
+  }, [filteredClients, safePage])
 
   function initials(name) {
     return (name || 'C')
@@ -310,12 +325,18 @@ function ClientsPage({ credentials, onToast }) {
           <div className="ff-toolbar-left">
             <SearchInput
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
               placeholder="Search name, email or phone..."
             />
             <FilterPills
               value={statusFilter}
-              onChange={setStatusFilter}
+              onChange={(value) => {
+                setStatusFilter(value)
+                setPage(1)
+              }}
               options={[
                 { value: 'ALL', label: 'All', count: clients.length },
                 { value: 'ACTIVE', label: 'Active', count: activeCount },
@@ -446,7 +467,7 @@ function ClientsPage({ credentials, onToast }) {
             </div>
 
             <Pagination
-              currentPage={page}
+              currentPage={safePage}
               totalItems={filteredClients.length}
               pageSize={PAGE_SIZE}
               onPageChange={setPage}

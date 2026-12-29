@@ -79,10 +79,7 @@ function DashboardPage({ credentials, onNavigate }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true)
-    setError('')
-
+  const fetchDashboard = useCallback(async () => {
     const requests = await Promise.allSettled([
       getDashboardSummary(credentials),
       getClients(credentials),
@@ -103,54 +100,76 @@ function DashboardPage({ credentials, onNavigate }) {
       leadsResult,
     ] = requests
 
-    setSummary(
+    const nextSummary =
       summaryResult.status === 'fulfilled' ? summaryResult.value : null
-    )
-    setClients(
-      clientsResult.status === 'fulfilled'
-        ? getArray(clientsResult.value)
-        : []
-    )
-    setPayments(
-      paymentsResult.status === 'fulfilled'
-        ? getArray(paymentsResult.value)
-        : []
-    )
-    setSessions(
-      sessionsResult.status === 'fulfilled'
-        ? getArray(sessionsResult.value)
-        : []
-    )
-
-    setMemberships([
+    const nextClients =
+      clientsResult.status === 'fulfilled' ? getArray(clientsResult.value) : []
+    const nextPayments =
+      paymentsResult.status === 'fulfilled' ? getArray(paymentsResult.value) : []
+    const nextSessions =
+      sessionsResult.status === 'fulfilled' ? getArray(sessionsResult.value) : []
+    const nextMemberships = [
       ...(activeMembershipsResult.status === 'fulfilled'
         ? getArray(activeMembershipsResult.value)
         : []),
       ...(pendingMembershipsResult.status === 'fulfilled'
         ? getArray(pendingMembershipsResult.value)
         : []),
-    ])
-
-    setLeads(
-      leadsResult.status === 'fulfilled'
-        ? getArray(leadsResult.value)
-        : []
-    )
+    ]
+    const nextLeads =
+      leadsResult.status === 'fulfilled' ? getArray(leadsResult.value) : []
 
     const failures = requests.filter((item) => item.status === 'rejected')
-
+    let nextError = ''
     if (failures.length === requests.length) {
-      setError('Unable to load dashboard data. Please try again.')
+      nextError = 'Unable to load dashboard data. Please try again.'
     } else if (failures.length > 0) {
-      setError('Some dashboard information could not be loaded. Other available information is displayed.')
+      nextError =
+        'Some dashboard information could not be loaded. Other available information is displayed.'
     }
 
-    setLoading(false)
+    return {
+      nextSummary,
+      nextClients,
+      nextPayments,
+      nextSessions,
+      nextMemberships,
+      nextLeads,
+      nextError,
+    }
   }, [credentials])
 
+  const loadDashboard = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    const res = await fetchDashboard()
+    setSummary(res.nextSummary)
+    setClients(res.nextClients)
+    setPayments(res.nextPayments)
+    setSessions(res.nextSessions)
+    setMemberships(res.nextMemberships)
+    setLeads(res.nextLeads)
+    setError(res.nextError)
+    setLoading(false)
+  }, [fetchDashboard])
+
   useEffect(() => {
-    loadDashboard()
-  }, [loadDashboard])
+    let active = true
+    fetchDashboard().then((res) => {
+      if (!active) return
+      setSummary(res.nextSummary)
+      setClients(res.nextClients)
+      setPayments(res.nextPayments)
+      setSessions(res.nextSessions)
+      setMemberships(res.nextMemberships)
+      setLeads(res.nextLeads)
+      setError(res.nextError)
+      setLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [fetchDashboard])
 
   const today = getToday()
 

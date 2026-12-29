@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getStaff, createStaff } from './services/api'
 import {
   CheckCircleIcon,
@@ -41,7 +41,7 @@ function StaffPage({ credentials, onToast }) {
     phone: '',
   })
 
-  async function loadStaff() {
+  const loadStaff = useCallback(async () => {
     setLoading(true)
     try {
       setError('')
@@ -52,10 +52,26 @@ function StaffPage({ credentials, onToast }) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [credentials])
 
   useEffect(() => {
-    loadStaff()
+    let active = true
+    getStaff(credentials)
+      .then((data) => {
+        if (!active) return
+        setStaff(Array.isArray(data) ? data : [])
+        setError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(err.message || 'Unable to load staff.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
   }, [credentials])
 
   function handleChange(event) {
@@ -115,14 +131,13 @@ function StaffPage({ credentials, onToast }) {
     })
   }, [staff, search, statusFilter])
 
-  useEffect(() => {
-    setPage(1)
-  }, [search, statusFilter])
+  const totalPages = Math.max(1, Math.ceil(filteredStaff.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
 
   const paginatedStaff = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
+    const start = (safePage - 1) * PAGE_SIZE
     return filteredStaff.slice(start, start + PAGE_SIZE)
-  }, [filteredStaff, page])
+  }, [filteredStaff, safePage])
 
   return (
     <div className="ff-page-stack">
@@ -195,12 +210,18 @@ function StaffPage({ credentials, onToast }) {
           <div className="ff-toolbar-left">
             <SearchInput
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
               placeholder="Search name, email or phone..."
             />
             <FilterPills
               value={statusFilter}
-              onChange={setStatusFilter}
+              onChange={(value) => {
+                setStatusFilter(value)
+                setPage(1)
+              }}
               options={[
                 { value: 'ALL', label: 'All', count: staff.length },
                 { value: 'ACTIVE', label: 'Active', count: activeCount },
@@ -278,7 +299,7 @@ function StaffPage({ credentials, onToast }) {
             </div>
 
             <Pagination
-              currentPage={page}
+              currentPage={safePage}
               totalItems={filteredStaff.length}
               pageSize={PAGE_SIZE}
               onPageChange={setPage}

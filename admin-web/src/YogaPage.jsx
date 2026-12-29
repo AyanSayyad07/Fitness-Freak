@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from 'react'
 import {
   getYogaBatches,
@@ -13,6 +12,28 @@ import {
   cancelYogaBooking,
   getStaff,
 } from './services/api'
+import {
+  CalendarIcon,
+  CheckCircleIcon,
+  EditIcon,
+  PlusIcon,
+  RefreshIcon,
+  YogaIcon,
+} from './components/Icons'
+import {
+  AlertBanner,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  LoadingState,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  StatCard,
+  StatusBadge,
+} from './components/UI'
+
+const PAGE_SIZE = 10
 
 function getToday() {
   const date = new Date()
@@ -35,22 +56,7 @@ function formatTime(value) {
   })
 }
 
-function StatusBadge({ status }) {
-  const value = String(status || 'UNKNOWN').toUpperCase()
-  let className = 'yoga-status-neutral'
-
-  if (['ACTIVE', 'SCHEDULED', 'CONFIRMED', 'COMPLETED'].includes(value)) {
-    className = value === 'COMPLETED'
-      ? 'yoga-status-completed'
-      : 'yoga-status-active'
-  } else if (['INACTIVE', 'CANCELLED', 'CANCELED'].includes(value)) {
-    className = 'yoga-status-inactive'
-  }
-
-  return <span className={`yoga-status ${className}`}>{value}</span>
-}
-
-function YogaPage({ credentials }) {
+function YogaPage({ credentials, onToast }) {
   const [activeTab, setActiveTab] = useState('Batches')
   const [batches, setBatches] = useState([])
   const [sessions, setSessions] = useState([])
@@ -63,6 +69,9 @@ function YogaPage({ credentials }) {
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [confirmState, setConfirmState] = useState(null)
+  const [confirming, setConfirming] = useState(false)
 
   const [batchForm, setBatchForm] = useState({
     name: '',
@@ -107,7 +116,7 @@ function YogaPage({ credentials }) {
     try {
       const data = await getStaff(credentials)
       setStaff(Array.isArray(data) ? data : [])
-    } catch (err) {
+    } catch {
       setStaff([])
       setStaffError(
         'Staff list is available to the OWNER account only. You can still manage existing batches.'
@@ -147,10 +156,14 @@ function YogaPage({ credentials }) {
     try {
       if (editingBatchId) {
         await updateYogaBatch(credentials, editingBatchId, batchData)
-        setMessage('Yoga batch updated successfully.')
+        const msg = 'Yoga batch updated successfully.'
+        setMessage(msg)
+        onToast?.(msg, 'success')
       } else {
         await createYogaBatch(credentials, batchData)
-        setMessage('Yoga batch created successfully.')
+        const msg = 'Yoga batch created successfully.'
+        setMessage(msg)
+        onToast?.(msg, 'success')
       }
 
       resetBatchForm()
@@ -189,23 +202,6 @@ function YogaPage({ credentials }) {
     })
   }
 
-  async function handleDeactivateBatch(batchId) {
-    if (!window.confirm('Are you sure you want to deactivate this batch?')) {
-      return
-    }
-
-    setError('')
-    setMessage('')
-
-    try {
-      await deactivateYogaBatch(credentials, batchId)
-      setMessage('Yoga batch deactivated successfully.')
-      await loadData(false)
-    } catch (err) {
-      setError(err.message || 'Unable to deactivate batch.')
-    }
-  }
-
   async function handleSessionSubmit(event) {
     event.preventDefault()
     setSaving(true)
@@ -214,7 +210,9 @@ function YogaPage({ credentials }) {
 
     try {
       await createYogaSession(credentials, sessionForm)
-      setMessage('Yoga session scheduled successfully.')
+      const msg = 'Yoga session scheduled successfully.'
+      setMessage(msg)
+      onToast?.(msg, 'success')
       await loadData(false)
     } catch (err) {
       setError(err.message || 'Unable to schedule session.')
@@ -223,42 +221,51 @@ function YogaPage({ credentials }) {
     }
   }
 
-  async function handleSessionAction(sessionId, action) {
+  async function handleCompleteSession(sessionId) {
     setError('')
     setMessage('')
 
     try {
-      if (action === 'cancel') {
-        if (!window.confirm('Are you sure you want to cancel this session?')) {
-          return
-        }
-        await cancelYogaSession(credentials, sessionId)
-        setMessage('Yoga session cancelled.')
-      } else {
-        await completeYogaSession(credentials, sessionId)
-        setMessage('Yoga session marked as completed.')
-      }
-
+      await completeYogaSession(credentials, sessionId)
+      const msg = 'Yoga session marked as completed.'
+      setMessage(msg)
+      onToast?.(msg, 'success')
       await loadData(false)
     } catch (err) {
       setError(err.message || 'Unable to update session.')
     }
   }
 
-  async function handleCancelBooking(bookingId) {
-    if (!window.confirm('Are you sure you want to cancel this booking?')) {
-      return
-    }
-
+  async function executeConfirmedAction() {
+    if (!confirmState) return
+    setConfirming(true)
     setError('')
     setMessage('')
 
     try {
-      await cancelYogaBooking(credentials, bookingId)
-      setMessage('Yoga booking cancelled successfully.')
+      if (confirmState.type === 'deactivate-batch') {
+        await deactivateYogaBatch(credentials, confirmState.id)
+        const msg = 'Yoga batch deactivated successfully.'
+        setMessage(msg)
+        onToast?.(msg, 'success')
+      } else if (confirmState.type === 'cancel-session') {
+        await cancelYogaSession(credentials, confirmState.id)
+        const msg = 'Yoga session cancelled.'
+        setMessage(msg)
+        onToast?.(msg, 'success')
+      } else if (confirmState.type === 'cancel-booking') {
+        await cancelYogaBooking(credentials, confirmState.id)
+        const msg = 'Yoga booking cancelled successfully.'
+        setMessage(msg)
+        onToast?.(msg, 'success')
+      }
+      setConfirmState(null)
       await loadData(false)
     } catch (err) {
-      setError(err.message || 'Unable to cancel booking.')
+      setError(err.message || 'Unable to complete action.')
+      setConfirmState(null)
+    } finally {
+      setConfirming(false)
     }
   }
 
@@ -266,14 +273,10 @@ function YogaPage({ credentials }) {
     (member) => String(member.status || '').toUpperCase() === 'ACTIVE'
   )
 
-  const selectedBatch = batches.find(
-    (batch) => batch.id === editingBatchId
-  )
-
-  const selectedInstructorMissing = (
+  const selectedBatch = batches.find((batch) => batch.id === editingBatchId)
+  const selectedInstructorMissing =
     batchForm.instructorId &&
     !activeStaff.some((member) => member.id === batchForm.instructorId)
-  )
 
   const activeBatches = batches.filter((batch) => batch.active).length
   const scheduledSessions = sessions.filter(
@@ -286,7 +289,6 @@ function YogaPage({ credentials }) {
   const filteredBatches = useMemo(() => {
     const query = search.trim().toLowerCase()
     if (!query) return batches
-
     return batches.filter((batch) =>
       [
         batch.name,
@@ -301,7 +303,6 @@ function YogaPage({ credentials }) {
   const filteredSessions = useMemo(() => {
     const query = search.trim().toLowerCase()
     if (!query) return sessions
-
     return sessions.filter((session) =>
       [
         session.batchName,
@@ -316,7 +317,6 @@ function YogaPage({ credentials }) {
   const filteredBookings = useMemo(() => {
     const query = search.trim().toLowerCase()
     if (!query) return bookings
-
     return bookings.filter((booking) =>
       [
         booking.clientName,
@@ -328,6 +328,22 @@ function YogaPage({ credentials }) {
     )
   }, [bookings, search])
 
+  useEffect(() => {
+    setPage(1)
+  }, [activeTab, search])
+
+  const currentList =
+    activeTab === 'Batches'
+      ? filteredBatches
+      : activeTab === 'Sessions'
+        ? filteredSessions
+        : filteredBookings
+
+  const paginatedList = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return currentList.slice(start, start + PAGE_SIZE)
+  }, [currentList, page])
+
   function changeTab(tab) {
     setActiveTab(tab)
     setSearch('')
@@ -336,67 +352,66 @@ function YogaPage({ credentials }) {
   }
 
   return (
-    <div className="yoga-modern">
-      <div className="yoga-page-header">
-        <div>
-          <span className="yoga-eyebrow">STUDIO MANAGEMENT</span>
-          <h2>Yoga Management</h2>
-          <p>Manage your yoga batches, class schedules and client bookings.</p>
-        </div>
+    <div className="ff-page-stack">
+      <PageHeader
+        eyebrow="Classes & Schedules"
+        title="Yoga Management"
+        subtitle="Manage yoga batches, class schedules, and client bookings."
+        actions={
+          <button
+            type="button"
+            className="ff-btn ff-btn-secondary"
+            onClick={() => {
+              loadData()
+              loadStaff()
+            }}
+            disabled={loading}
+          >
+            <RefreshIcon size={15} />
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+        }
+      />
 
-        <button
-          type="button"
-          className="yoga-refresh-button"
-          onClick={() => {
-            loadData()
-            loadStaff()
-          }}
-          disabled={loading}
-        >
-          <span className="yoga-refresh-icon">↻</span>
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
-      </div>
+      <section className="ff-stats-grid cols-3">
+        <StatCard
+          featured
+          label="Total Batches"
+          value={batches.length}
+          description={`${activeBatches} active batches`}
+          icon={<YogaIcon size={19} />}
+          badge={{ text: 'Classes' }}
+        />
+        <StatCard
+          label="Scheduled Sessions"
+          value={scheduledSessions}
+          description="Awaiting completion"
+          icon={<CalendarIcon size={19} />}
+          tone="blue"
+          badge={{ text: 'Upcoming', tone: 'info' }}
+        />
+        <StatCard
+          label="Confirmed Bookings"
+          value={confirmedBookings}
+          description="Active client reservations"
+          icon={<CheckCircleIcon size={19} />}
+          tone="green"
+          badge={{ text: 'Confirmed', tone: 'success' }}
+        />
+      </section>
 
-      <div className="yoga-stats-grid">
-        <div className="yoga-stat-card">
-          <div className="yoga-stat-icon purple">▦</div>
-          <div>
-            <span>Total Batches</span>
-            <strong>{batches.length}</strong>
-            <small>{activeBatches} active batches</small>
-          </div>
-        </div>
-
-        <div className="yoga-stat-card">
-          <div className="yoga-stat-icon blue">◷</div>
-          <div>
-            <span>Scheduled Sessions</span>
-            <strong>{scheduledSessions}</strong>
-            <small>Awaiting completion</small>
-          </div>
-        </div>
-
-        <div className="yoga-stat-card">
-          <div className="yoga-stat-icon green">♧</div>
-          <div>
-            <span>Confirmed Bookings</span>
-            <strong>{confirmedBookings}</strong>
-            <small>Active client bookings</small>
-          </div>
-        </div>
-      </div>
-
-      <div className="yoga-tabs">
+      <div className="ff-tabs" role="tablist">
         {['Batches', 'Sessions', 'Bookings'].map((tab) => (
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
             key={tab}
-            className={`yoga-tab ${activeTab === tab ? 'active' : ''}`}
+            className={`ff-tab ${activeTab === tab ? 'is-active' : ''}`}
             onClick={() => changeTab(tab)}
           >
             {tab}
-            <span>
+            <span className="ff-tab-count">
               {tab === 'Batches'
                 ? batches.length
                 : tab === 'Sessions'
@@ -407,59 +422,63 @@ function YogaPage({ credentials }) {
         ))}
       </div>
 
-      {error && <div className="yoga-alert yoga-alert-error">{error}</div>}
-      {message && <div className="yoga-alert yoga-alert-success">{message}</div>}
+      {error && (
+        <AlertBanner type="error" message={error} onDismiss={() => setError('')} />
+      )}
+      {message && (
+        <AlertBanner type="success" message={message} onDismiss={() => setMessage('')} />
+      )}
 
       {loading ? (
-        <div className="yoga-empty-state">Loading yoga data...</div>
+        <LoadingState message="Loading yoga data..." rows={5} />
       ) : (
         <>
           {activeTab === 'Batches' && (
             <>
-              <section className="yoga-panel">
-                <div className="yoga-panel-heading">
-                  <div>
-                    <h3>{editingBatchId ? 'Edit Yoga Batch' : 'Create Yoga Batch'}</h3>
-                    <p>
-                      {editingBatchId
-                        ? 'Update the selected batch details.'
-                        : 'Add a new yoga class batch to your studio.'}
-                    </p>
-                  </div>
-                  {editingBatchId && (
-                    <span className="yoga-edit-label">EDITING</span>
-                  )}
-                </div>
-
+              <Card
+                eyebrow={editingBatchId ? 'Editing Batch' : 'New Batch'}
+                title={editingBatchId ? 'Edit Yoga Batch' : 'Create Yoga Batch'}
+                subtitle={
+                  editingBatchId
+                    ? 'Update the selected yoga batch details.'
+                    : 'Add a new recurring yoga class batch to your studio.'
+                }
+                headerRight={
+                  editingBatchId && <StatusBadge status="NEW" label="Editing" />
+                }
+              >
                 <form onSubmit={handleBatchSubmit}>
-                  <div className="yoga-form-grid">
-                    <label className="yoga-field">
-                      <span>Batch Name</span>
+                  <div className="ff-form-grid cols-3">
+                    <div className="ff-field">
+                      <label htmlFor="yoga-batch-name">Batch Name *</label>
                       <input
+                        id="yoga-batch-name"
+                        className="ff-input"
                         name="name"
                         value={batchForm.name}
                         onChange={updateBatchField}
                         placeholder="e.g. Morning Yoga"
                         required
                       />
-                    </label>
+                    </div>
 
-                    <label className="yoga-field">
-                      <span>Instructor</span>
+                    <div className="ff-field">
+                      <label htmlFor="yoga-instructor">Instructor</label>
                       <select
+                        id="yoga-instructor"
+                        className="ff-select"
                         name="instructorId"
                         value={batchForm.instructorId}
                         onChange={updateBatchField}
                         disabled={staffLoading || activeStaff.length === 0}
                       >
                         <option value="">No instructor assigned</option>
-
                         {selectedInstructorMissing && (
                           <option value={batchForm.instructorId}>
-                            {selectedBatch?.instructorName || 'Previously assigned instructor'}
+                            {selectedBatch?.instructorName ||
+                              'Previously assigned instructor'}
                           </option>
                         )}
-
                         {activeStaff.map((member) => (
                           <option key={member.id} value={member.id}>
                             {member.fullName}
@@ -468,43 +487,23 @@ function YogaPage({ credentials }) {
                       </select>
 
                       {staffLoading && (
-                        <small>Loading instructors...</small>
+                        <span className="ff-field-hint">Loading instructors...</span>
                       )}
-
                       {!staffLoading && staffError && (
-                        <small>{staffError}</small>
+                        <span className="ff-field-hint">{staffError}</span>
                       )}
-
                       {!staffLoading && !staffError && activeStaff.length === 0 && (
-                        <small>No active staff members found. Add staff first.</small>
+                        <span className="ff-field-hint">
+                          No active staff members found. Add staff first.
+                        </span>
                       )}
-                    </label>
+                    </div>
 
-                    <label className="yoga-field">
-                      <span>Start Time</span>
+                    <div className="ff-field">
+                      <label htmlFor="yoga-capacity">Class Capacity *</label>
                       <input
-                        type="time"
-                        name="startTime"
-                        value={batchForm.startTime}
-                        onChange={updateBatchField}
-                        required
-                      />
-                    </label>
-
-                    <label className="yoga-field">
-                      <span>End Time</span>
-                      <input
-                        type="time"
-                        name="endTime"
-                        value={batchForm.endTime}
-                        onChange={updateBatchField}
-                        required
-                      />
-                    </label>
-
-                    <label className="yoga-field">
-                      <span>Class Capacity</span>
-                      <input
+                        id="yoga-capacity"
+                        className="ff-input"
                         type="number"
                         name="capacity"
                         min="1"
@@ -512,237 +511,407 @@ function YogaPage({ credentials }) {
                         onChange={updateBatchField}
                         required
                       />
-                    </label>
+                    </div>
+
+                    <div className="ff-field">
+                      <label htmlFor="yoga-start">Start Time *</label>
+                      <input
+                        id="yoga-start"
+                        className="ff-input"
+                        type="time"
+                        name="startTime"
+                        value={batchForm.startTime}
+                        onChange={updateBatchField}
+                        required
+                      />
+                    </div>
+
+                    <div className="ff-field">
+                      <label htmlFor="yoga-end">End Time *</label>
+                      <input
+                        id="yoga-end"
+                        className="ff-input"
+                        type="time"
+                        name="endTime"
+                        value={batchForm.endTime}
+                        onChange={updateBatchField}
+                        required
+                      />
+                    </div>
                   </div>
 
-                  <div className="yoga-form-actions">
-                    <button
-                      type="submit"
-                      className="yoga-primary-button"
-                      disabled={saving}
-                    >
-                      {saving
-                        ? 'Saving...'
-                        : editingBatchId
-                          ? 'Save Changes'
-                          : '+ Create Batch'}
-                    </button>
-
+                  <div className="ff-form-actions">
                     {editingBatchId && (
                       <button
                         type="button"
-                        className="yoga-secondary-button"
+                        className="ff-btn ff-btn-ghost"
                         onClick={resetBatchForm}
                       >
                         Cancel Edit
                       </button>
                     )}
+                    <button
+                      type="submit"
+                      className="ff-btn ff-btn-primary"
+                      disabled={saving}
+                    >
+                      <PlusIcon size={15} />
+                      {saving
+                        ? 'Saving...'
+                        : editingBatchId
+                          ? 'Save Changes'
+                          : 'Create Batch'}
+                    </button>
                   </div>
                 </form>
-              </section>
+              </Card>
 
-              <section className="yoga-panel">
-                <div className="yoga-panel-heading yoga-list-heading">
-                  <div>
-                    <h3>Yoga Batches</h3>
-                    <p>View and manage all your studio batches.</p>
-                  </div>
-                  <input
-                    className="yoga-search"
+              <Card
+                title="Yoga Batches"
+                subtitle="View and manage all studio yoga batches."
+                headerRight={
+                  <SearchInput
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={setSearch}
                     placeholder="Search batches..."
                   />
-                </div>
-
+                }
+              >
                 {filteredBatches.length === 0 ? (
-                  <div className="yoga-empty-state">
-                    {batches.length === 0
-                      ? 'No yoga batches found. Create your first batch above.'
-                      : 'No batches match your search.'}
-                  </div>
+                  <EmptyState
+                    icon={<YogaIcon size={22} />}
+                    title={
+                      batches.length === 0
+                        ? 'No yoga batches found'
+                        : 'No batches match your search'
+                    }
+                    description={
+                      batches.length === 0
+                        ? 'Create your first yoga batch using the form above.'
+                        : 'Try clearing or adjusting your search query.'
+                    }
+                  />
                 ) : (
-                  <div className="yoga-table-wrap">
-                    <table className="yoga-table">
-                      <thead>
-                        <tr>
-                          <th>Batch Name</th>
-                          <th>Instructor</th>
-                          <th>Class Time</th>
-                          <th>Capacity</th>
-                          <th>Status</th>
-                          <th>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredBatches.map((batch) => (
-                          <tr key={batch.id}>
-                            <td className="yoga-main-cell">{batch.name}</td>
-                            <td>{batch.instructorName || 'Not assigned'}</td>
-                            <td>{batch.startTime} – {batch.endTime}</td>
-                            <td>{batch.capacity} people</td>
-                            <td>
-                              <StatusBadge status={batch.active ? 'ACTIVE' : 'INACTIVE'} />
-                            </td>
-                            <td>
-                              <div className="yoga-action-group">
-                                <button
-                                  type="button"
-                                  className="yoga-small-button"
-                                  onClick={() => handleEditBatch(batch)}
-                                >
-                                  Edit
-                                </button>
-                                {batch.active && (
+                  <>
+                    <div className="ff-table-wrap">
+                      <table className="ff-table">
+                        <thead>
+                          <tr>
+                            <th>Batch Name</th>
+                            <th>Instructor</th>
+                            <th>Class Time</th>
+                            <th>Capacity</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {paginatedList.map((batch) => (
+                            <tr key={batch.id}>
+                              <td>
+                                <strong style={{ color: 'var(--ff-text-primary)' }}>
+                                  {batch.name}
+                                </strong>
+                              </td>
+                              <td>{batch.instructorName || 'Not assigned'}</td>
+                              <td>
+                                {batch.startTime} – {batch.endTime}
+                              </td>
+                              <td>{batch.capacity} people</td>
+                              <td>
+                                <StatusBadge
+                                  status={batch.active ? 'ACTIVE' : 'INACTIVE'}
+                                />
+                              </td>
+                              <td>
+                                <div className="ff-row-actions">
                                   <button
                                     type="button"
-                                    className="yoga-small-button danger"
-                                    onClick={() => handleDeactivateBatch(batch.id)}
+                                    className="ff-btn ff-btn-secondary ff-btn-sm"
+                                    onClick={() => handleEditBatch(batch)}
                                   >
-                                    Deactivate
+                                    <EditIcon size={14} />
+                                    Edit
                                   </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                                  {batch.active && (
+                                    <button
+                                      type="button"
+                                      className="ff-btn ff-btn-danger-outline ff-btn-sm"
+                                      onClick={() =>
+                                        setConfirmState({
+                                          type: 'deactivate-batch',
+                                          id: batch.id,
+                                          title: 'Deactivate Yoga Batch',
+                                          message: `Are you sure you want to deactivate "${batch.name}"?`,
+                                          confirmLabel: 'Deactivate',
+                                        })
+                                      }
+                                    >
+                                      Deactivate
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <Pagination
+                      currentPage={page}
+                      totalItems={filteredBatches.length}
+                      pageSize={PAGE_SIZE}
+                      onPageChange={setPage}
+                    />
+                  </>
                 )}
-              </section>
+              </Card>
             </>
           )}
 
           {activeTab === 'Sessions' && (
             <>
-              <section className="yoga-panel">
-                <div className="yoga-panel-heading">
-                  <div>
-                    <h3>Schedule Yoga Session</h3>
-                    <p>Create a session for one of your active batches.</p>
-                  </div>
-                </div>
+              <Card
+                eyebrow="Schedule"
+                title="Schedule Yoga Session"
+                subtitle="Create an upcoming session for one of your active batches."
+              >
+                <form onSubmit={handleSessionSubmit}>
+                  <div className="ff-form-grid">
+                    <div className="ff-field">
+                      <label htmlFor="session-batch">Select Batch *</label>
+                      <select
+                        id="session-batch"
+                        className="ff-select"
+                        value={sessionForm.batchId}
+                        onChange={(event) =>
+                          setSessionForm({
+                            ...sessionForm,
+                            batchId: event.target.value,
+                          })
+                        }
+                        required
+                      >
+                        <option value="">Select a batch</option>
+                        {batches
+                          .filter((batch) => batch.active)
+                          .map((batch) => (
+                            <option key={batch.id} value={batch.id}>
+                              {batch.name} ({batch.startTime})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
 
-                <form className="yoga-session-form" onSubmit={handleSessionSubmit}>
-                  <label className="yoga-field">
-                    <span>Select Batch</span>
-                    <select
-                      value={sessionForm.batchId}
-                      onChange={(event) =>
-                        setSessionForm({
-                          ...sessionForm,
-                          batchId: event.target.value,
-                        })
-                      }
-                      required
+                    <div className="ff-field">
+                      <label htmlFor="session-date">Session Date *</label>
+                      <input
+                        id="session-date"
+                        className="ff-input"
+                        type="date"
+                        min={getToday()}
+                        value={sessionForm.sessionDate}
+                        onChange={(event) =>
+                          setSessionForm({
+                            ...sessionForm,
+                            sessionDate: event.target.value,
+                          })
+                        }
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {!batches.some((batch) => batch.active) && (
+                    <p className="ff-field-hint" style={{ marginTop: '10px', marginBottom: 0 }}>
+                      Create an active batch before scheduling a session.
+                    </p>
+                  )}
+
+                  <div className="ff-form-actions">
+                    <button
+                      type="submit"
+                      className="ff-btn ff-btn-primary"
+                      disabled={saving || !batches.some((batch) => batch.active)}
                     >
-                      <option value="">Select a batch</option>
-                      {batches
-                        .filter((batch) => batch.active)
-                        .map((batch) => (
-                          <option key={batch.id} value={batch.id}>
-                            {batch.name} ({batch.startTime})
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-
-                  <label className="yoga-field">
-                    <span>Session Date</span>
-                    <input
-                      type="date"
-                      min={getToday()}
-                      value={sessionForm.sessionDate}
-                      onChange={(event) =>
-                        setSessionForm({
-                          ...sessionForm,
-                          sessionDate: event.target.value,
-                        })
-                      }
-                      required
-                    />
-                  </label>
-
-                  <button
-                    type="submit"
-                    className="yoga-primary-button yoga-schedule-button"
-                    disabled={saving || !batches.some((batch) => batch.active)}
-                  >
-                    {saving ? 'Scheduling...' : '+ Schedule Session'}
-                  </button>
-                </form>
-
-                {!batches.some((batch) => batch.active) && (
-                  <p className="yoga-helper-text">
-                    Create an active batch before scheduling a session.
-                  </p>
-                )}
-              </section>
-
-              <section className="yoga-panel">
-                <div className="yoga-panel-heading yoga-list-heading">
-                  <div>
-                    <h3>Yoga Sessions</h3>
-                    <p>Track scheduled, completed and cancelled classes.</p>
+                      <PlusIcon size={15} />
+                      {saving ? 'Scheduling...' : 'Schedule Session'}
+                    </button>
                   </div>
-                  <input
-                    className="yoga-search"
+                </form>
+              </Card>
+
+              <Card
+                title="Yoga Sessions"
+                subtitle="Track scheduled, completed, and cancelled classes."
+                headerRight={
+                  <SearchInput
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={setSearch}
                     placeholder="Search sessions..."
                   />
-                </div>
-
+                }
+              >
                 {filteredSessions.length === 0 ? (
-                  <div className="yoga-empty-state">
-                    {sessions.length === 0
-                      ? 'No yoga sessions found.'
-                      : 'No sessions match your search.'}
-                  </div>
+                  <EmptyState
+                    icon={<CalendarIcon size={22} />}
+                    title={
+                      sessions.length === 0
+                        ? 'No yoga sessions found'
+                        : 'No sessions match your search'
+                    }
+                    description="Scheduled sessions will appear here."
+                  />
                 ) : (
-                  <div className="yoga-table-wrap">
-                    <table className="yoga-table">
+                  <>
+                    <div className="ff-table-wrap">
+                      <table className="ff-table">
+                        <thead>
+                          <tr>
+                            <th>Batch</th>
+                            <th>Session Date</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Capacity</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {paginatedList.map((session) => (
+                            <tr key={session.id}>
+                              <td>
+                                <strong style={{ color: 'var(--ff-text-primary)' }}>
+                                  {session.batchName}
+                                </strong>
+                              </td>
+                              <td>{formatDate(session.sessionDate)}</td>
+                              <td>{formatTime(session.startAt)}</td>
+                              <td>{formatTime(session.endAt)}</td>
+                              <td>{session.capacity}</td>
+                              <td>
+                                <StatusBadge status={session.status} />
+                              </td>
+                              <td>
+                                {session.status === 'SCHEDULED' ? (
+                                  <div className="ff-row-actions">
+                                    <button
+                                      type="button"
+                                      className="ff-btn ff-btn-soft ff-btn-sm"
+                                      onClick={() => handleCompleteSession(session.id)}
+                                    >
+                                      Complete
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="ff-btn ff-btn-danger-outline ff-btn-sm"
+                                      onClick={() =>
+                                        setConfirmState({
+                                          type: 'cancel-session',
+                                          id: session.id,
+                                          title: 'Cancel Yoga Session',
+                                          message:
+                                            'Are you sure you want to cancel this session?',
+                                          confirmLabel: 'Cancel Session',
+                                        })
+                                      }
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="ff-cell-sub">No actions</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <Pagination
+                      currentPage={page}
+                      totalItems={filteredSessions.length}
+                      pageSize={PAGE_SIZE}
+                      onPageChange={setPage}
+                    />
+                  </>
+                )}
+              </Card>
+            </>
+          )}
+
+          {activeTab === 'Bookings' && (
+            <Card
+              title="Yoga Bookings"
+              subtitle="View client bookings and manage their status."
+              headerRight={
+                <SearchInput
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search client or batch..."
+                />
+              }
+            >
+              {filteredBookings.length === 0 ? (
+                <EmptyState
+                  icon={<YogaIcon size={22} />}
+                  title={
+                    bookings.length === 0
+                      ? 'No yoga bookings found'
+                      : 'No bookings match your search'
+                  }
+                  description="Client yoga bookings will appear here."
+                />
+              ) : (
+                <>
+                  <div className="ff-table-wrap">
+                    <table className="ff-table">
                       <thead>
                         <tr>
+                          <th>Client</th>
                           <th>Batch</th>
                           <th>Session Date</th>
-                          <th>Start</th>
-                          <th>End</th>
-                          <th>Capacity</th>
                           <th>Status</th>
+                          <th>Booked At</th>
                           <th>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredSessions.map((session) => (
-                          <tr key={session.id}>
-                            <td className="yoga-main-cell">{session.batchName}</td>
-                            <td>{formatDate(session.sessionDate)}</td>
-                            <td>{formatTime(session.startAt)}</td>
-                            <td>{formatTime(session.endAt)}</td>
-                            <td>{session.capacity}</td>
-                            <td><StatusBadge status={session.status} /></td>
+                        {paginatedList.map((booking) => (
+                          <tr key={booking.id}>
                             <td>
-                              {session.status === 'SCHEDULED' ? (
-                                <div className="yoga-action-group">
-                                  <button
-                                    type="button"
-                                    className="yoga-small-button"
-                                    onClick={() => handleSessionAction(session.id, 'complete')}
-                                  >
-                                    Complete
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="yoga-small-button danger"
-                                    onClick={() => handleSessionAction(session.id, 'cancel')}
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
+                              <strong style={{ color: 'var(--ff-text-primary)' }}>
+                                {booking.clientName}
+                              </strong>
+                            </td>
+                            <td>{booking.batchName}</td>
+                            <td>{formatDate(booking.sessionDate)}</td>
+                            <td>
+                              <StatusBadge status={booking.status} />
+                            </td>
+                            <td>{formatDate(booking.bookedAt)}</td>
+                            <td>
+                              {booking.status === 'CONFIRMED' ? (
+                                <button
+                                  type="button"
+                                  className="ff-btn ff-btn-danger-outline ff-btn-sm"
+                                  onClick={() =>
+                                    setConfirmState({
+                                      type: 'cancel-booking',
+                                      id: booking.id,
+                                      title: 'Cancel Booking',
+                                      message:
+                                        'Are you sure you want to cancel this booking?',
+                                      confirmLabel: 'Cancel Booking',
+                                    })
+                                  }
+                                >
+                                  Cancel Booking
+                                </button>
                               ) : (
-                                <span className="yoga-no-action">No actions</span>
+                                <span className="ff-cell-sub">No actions</span>
                               )}
                             </td>
                           </tr>
@@ -750,76 +919,30 @@ function YogaPage({ credentials }) {
                       </tbody>
                     </table>
                   </div>
-                )}
-              </section>
-            </>
-          )}
 
-          {activeTab === 'Bookings' && (
-            <section className="yoga-panel">
-              <div className="yoga-panel-heading yoga-list-heading">
-                <div>
-                  <h3>Yoga Bookings</h3>
-                  <p>View client bookings and manage their booking status.</p>
-                </div>
-                <input
-                  className="yoga-search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search client or batch..."
-                />
-              </div>
-
-              {filteredBookings.length === 0 ? (
-                <div className="yoga-empty-state">
-                  {bookings.length === 0
-                    ? 'No yoga bookings found.'
-                    : 'No bookings match your search.'}
-                </div>
-              ) : (
-                <div className="yoga-table-wrap">
-                  <table className="yoga-table">
-                    <thead>
-                      <tr>
-                        <th>Client</th>
-                        <th>Batch</th>
-                        <th>Session Date</th>
-                        <th>Status</th>
-                        <th>Booked At</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredBookings.map((booking) => (
-                        <tr key={booking.id}>
-                          <td className="yoga-main-cell">{booking.clientName}</td>
-                          <td>{booking.batchName}</td>
-                          <td>{formatDate(booking.sessionDate)}</td>
-                          <td><StatusBadge status={booking.status} /></td>
-                          <td>{formatDate(booking.bookedAt)}</td>
-                          <td>
-                            {booking.status === 'CONFIRMED' ? (
-                              <button
-                                type="button"
-                                className="yoga-small-button danger"
-                                onClick={() => handleCancelBooking(booking.id)}
-                              >
-                                Cancel Booking
-                              </button>
-                            ) : (
-                              <span className="yoga-no-action">No actions</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                  <Pagination
+                    currentPage={page}
+                    totalItems={filteredBookings.length}
+                    pageSize={PAGE_SIZE}
+                    onPageChange={setPage}
+                  />
+                </>
               )}
-            </section>
+            </Card>
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title || 'Confirm Action'}
+        message={confirmState?.message || ''}
+        confirmLabel={confirmState?.confirmLabel || 'Confirm'}
+        tone="danger"
+        loading={confirming}
+        onConfirm={executeConfirmedAction}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   )
 }

@@ -28,7 +28,6 @@ import {
   SearchIcon,
   StaffIcon,
   TrainingIcon,
-  UserIcon,
   YogaIcon,
 } from './components/Icons'
 import {

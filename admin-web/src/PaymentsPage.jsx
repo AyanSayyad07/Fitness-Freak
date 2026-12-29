@@ -1,11 +1,31 @@
-
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   getPayments,
   getMembershipsByStatus,
   recordPayment,
   authorizePartialPayment,
 } from './services/api'
+import {
+  AttendanceIcon,
+  CheckCircleIcon,
+  PaymentsIcon,
+  PlusIcon,
+  RefreshIcon,
+} from './components/Icons'
+import {
+  AlertBanner,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  FilterPills,
+  LoadingState,
+  Modal,
+  PageHeader,
+  Pagination,
+  SearchInput,
+  StatCard,
+  StatusBadge,
+} from './components/UI'
 
 const emptyForm = {
   membershipId: '',
@@ -14,6 +34,8 @@ const emptyForm = {
   transactionReference: '',
   notes: '',
 }
+
+const PAGE_SIZE = 10
 
 function formatCurrency(amount) {
   return new Intl.NumberFormat('en-IN', {
@@ -35,17 +57,20 @@ function formatDate(date) {
   })
 }
 
-function PaymentsPage({ credentials }) {
+function PaymentsPage({ credentials, onToast }) {
   const [payments, setPayments] = useState([])
   const [memberships, setMemberships] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [authorizing, setAuthorizing] = useState('')
+  const [authorizeTargetId, setAuthorizeTargetId] = useState(null)
   const [error, setError] = useState('')
+  const [modalError, setModalError] = useState('')
   const [success, setSuccess] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [page, setPage] = useState(1)
   const [form, setForm] = useState(emptyForm)
 
   async function loadData() {
@@ -83,17 +108,14 @@ function PaymentsPage({ credentials }) {
       membership.status !== 'EXPIRED'
   )
 
-  const filteredPayableMemberships = payableMemberships.filter(
-    (membership) => {
-      const searchText = search.trim().toLowerCase()
-
-      return (
-        (membership.clientName || '').toLowerCase().includes(searchText) ||
-        (membership.planName || '').toLowerCase().includes(searchText) ||
-        (membership.status || '').toLowerCase().includes(searchText)
-      )
-    }
-  )
+  const filteredPayableMemberships = payableMemberships.filter((membership) => {
+    const searchText = search.trim().toLowerCase()
+    return (
+      (membership.clientName || '').toLowerCase().includes(searchText) ||
+      (membership.planName || '').toLowerCase().includes(searchText) ||
+      (membership.status || '').toLowerCase().includes(searchText)
+    )
+  })
 
   const selectedMembership = payableMemberships.find(
     (membership) => membership.id === form.membershipId
@@ -101,9 +123,7 @@ function PaymentsPage({ credentials }) {
 
   function handleMembershipChange(event) {
     const membershipId = event.target.value
-    const membership = payableMemberships.find(
-      (item) => item.id === membershipId
-    )
+    const membership = payableMemberships.find((item) => item.id === membershipId)
 
     setForm((previous) => ({
       ...previous,
@@ -113,9 +133,7 @@ function PaymentsPage({ credentials }) {
   }
 
   function openPaymentForm(membership = null) {
-    setError('')
-    setSuccess('')
-
+    setModalError('')
     setForm({
       ...emptyForm,
       membershipId: membership?.id || payableMemberships[0]?.id || '',
@@ -125,24 +143,23 @@ function PaymentsPage({ credentials }) {
           ? String(payableMemberships[0].remainingAmount)
           : '',
     })
-
     setShowForm(true)
   }
 
   async function handleRecordPayment(event) {
     event.preventDefault()
-    setError('')
+    setModalError('')
     setSuccess('')
 
     if (!form.membershipId) {
-      setError('Please select a membership.')
+      setModalError('Please select a membership.')
       return
     }
 
     const amount = Number(form.amount)
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setError('Enter a valid payment amount.')
+      setModalError('Enter a valid payment amount.')
       return
     }
 
@@ -150,7 +167,7 @@ function PaymentsPage({ credentials }) {
       selectedMembership &&
       amount > Number(selectedMembership.remainingAmount)
     ) {
-      setError('Payment cannot exceed the outstanding balance.')
+      setModalError('Payment cannot exceed the outstanding balance.')
       return
     }
 
@@ -167,21 +184,20 @@ function PaymentsPage({ credentials }) {
 
       setShowForm(false)
       setForm(emptyForm)
-      setSuccess('Payment recorded successfully.')
+      const msg = 'Payment recorded successfully.'
+      setSuccess(msg)
+      onToast?.(msg, 'success')
       await loadData()
     } catch (err) {
-      setError(err.message || 'Unable to record payment.')
+      setModalError(err.message || 'Unable to record payment.')
     } finally {
       setSaving(false)
     }
   }
 
-  async function handleAuthorize(membershipId) {
-    const confirmed = window.confirm(
-      'Are you sure you want to authorize this partially paid membership?'
-    )
-
-    if (!confirmed) return
+  async function confirmAuthorize() {
+    if (!authorizeTargetId) return
+    const membershipId = authorizeTargetId
 
     setError('')
     setSuccess('')
@@ -189,36 +205,49 @@ function PaymentsPage({ credentials }) {
 
     try {
       await authorizePartialPayment(credentials, membershipId)
-      setSuccess('Partial payment authorized. Membership is now active.')
+      const msg = 'Partial payment authorized. Membership is now active.'
+      setSuccess(msg)
+      onToast?.(msg, 'success')
+      setAuthorizeTargetId(null)
       await loadData()
     } catch (err) {
       setError(err.message || 'Unable to authorize partial payment.')
+      setAuthorizeTargetId(null)
     } finally {
       setAuthorizing('')
     }
   }
 
-  const filteredPayments = payments.filter((payment) => {
+  const filteredPayments = useMemo(() => {
     const searchText = search.trim().toLowerCase()
+    return payments.filter((payment) => {
+      const matchesSearch =
+        (payment.clientName || '').toLowerCase().includes(searchText) ||
+        (payment.transactionReference || '').toLowerCase().includes(searchText) ||
+        (payment.paymentMethod || '').toLowerCase().includes(searchText)
 
-    const matchesSearch =
-      (payment.clientName || '').toLowerCase().includes(searchText) ||
-      (payment.transactionReference || '').toLowerCase().includes(searchText) ||
-      (payment.paymentMethod || '').toLowerCase().includes(searchText)
+      const matchesStatus =
+        statusFilter === 'ALL' || payment.paymentStatus === statusFilter
 
-    const matchesStatus =
-      statusFilter === 'ALL' || payment.paymentStatus === statusFilter
+      return matchesSearch && matchesStatus
+    })
+  }, [payments, search, statusFilter])
 
-    return matchesSearch && matchesStatus
-  })
+  useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter])
+
+  const paginatedPayments = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredPayments.slice(start, start + PAGE_SIZE)
+  }, [filteredPayments, page])
 
   const totalCollected = payments
     .filter((payment) => payment.paymentStatus === 'COMPLETED')
     .reduce((total, payment) => total + Number(payment.amount || 0), 0)
 
   const totalOutstanding = memberships.reduce(
-    (total, membership) =>
-      total + Number(membership.remainingAmount || 0),
+    (total, membership) => total + Number(membership.remainingAmount || 0),
     0
   )
 
@@ -231,243 +260,236 @@ function PaymentsPage({ credentials }) {
   ).length
 
   return (
-    <div className="payments-page payments-modern">
-      <div className="payments-page-header">
-        <div>
-          <span className="payments-eyebrow">FINANCE OVERVIEW</span>
-          <h2>Payments</h2>
-          <p>Manage collections, record payments and track outstanding balances.</p>
-        </div>
+    <div className="ff-page-stack">
+      <PageHeader
+        eyebrow="Finance Overview"
+        title="Payments & Billing"
+        subtitle="Manage collections, record payments, and track outstanding membership balances."
+        actions={
+          <>
+            <button
+              type="button"
+              className="ff-btn ff-btn-secondary"
+              onClick={loadData}
+              disabled={loading}
+            >
+              <RefreshIcon size={15} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              className="ff-btn ff-btn-primary"
+              onClick={() => openPaymentForm()}
+              disabled={payableMemberships.length === 0}
+            >
+              <PlusIcon size={16} />
+              Record Payment
+            </button>
+          </>
+        }
+      />
 
-        <button
-          className="payments-primary-button"
-          onClick={() => openPaymentForm()}
-          disabled={payableMemberships.length === 0}
-        >
-          <span>＋</span> Record Payment
-        </button>
-      </div>
-
-      {error && <div className="payments-alert payments-alert-error">{error}</div>}
-
+      {error && (
+        <AlertBanner type="error" message={error} onDismiss={() => setError('')} />
+      )}
       {success && (
-        <div className="payments-alert payments-alert-success">{success}</div>
+        <AlertBanner type="success" message={success} onDismiss={() => setSuccess('')} />
       )}
 
-      <section className="payments-summary-grid">
-        <div className="payments-summary-card">
-          <div className="payments-summary-top">
-            <span className="payments-summary-icon collected-icon">₹</span>
-            <span className="payments-summary-label">Total Collected</span>
-          </div>
-          <strong>{formatCurrency(totalCollected)}</strong>
-          <small>From completed payment records</small>
-        </div>
-
-        <div className="payments-summary-card">
-          <div className="payments-summary-top">
-            <span className="payments-summary-icon outstanding-icon">◷</span>
-            <span className="payments-summary-label">Outstanding Balance</span>
-          </div>
-          <strong>{formatCurrency(totalOutstanding)}</strong>
-          <small>Across pending and active memberships</small>
-        </div>
-
-        <div className="payments-summary-card">
-          <div className="payments-summary-top">
-            <span className="payments-summary-icon completed-icon">✓</span>
-            <span className="payments-summary-label">Completed Payments</span>
-          </div>
-          <strong>{completedCount}</strong>
-          <small>Successful payment records</small>
-        </div>
-
-        <div className="payments-summary-card">
-          <div className="payments-summary-top">
-            <span className="payments-summary-icon pending-icon">⌛</span>
-            <span className="payments-summary-label">Pending Memberships</span>
-          </div>
-          <strong>{pendingCount}</strong>
-          <small>Memberships awaiting payment authorization</small>
-        </div>
+      <section className="ff-stats-grid">
+        <StatCard
+          featured
+          label="Total Collected"
+          value={formatCurrency(totalCollected)}
+          description="From completed payment records"
+          icon={<PaymentsIcon size={19} />}
+          badge={{ text: `${completedCount} settled` }}
+        />
+        <StatCard
+          label="Outstanding Balance"
+          value={formatCurrency(totalOutstanding)}
+          description="Across pending and active memberships"
+          icon={<AttendanceIcon size={19} />}
+          tone="amber"
+          badge={{ text: `${payableMemberships.length} due`, tone: 'warning' }}
+        />
+        <StatCard
+          label="Completed Payments"
+          value={completedCount}
+          description="Successful payment records"
+          icon={<CheckCircleIcon size={19} />}
+          tone="green"
+          badge={{ text: 'Completed', tone: 'success' }}
+        />
+        <StatCard
+          label="Pending Memberships"
+          value={pendingCount}
+          description="Awaiting payment authorization"
+          icon={<PaymentsIcon size={19} />}
+          tone="purple"
+        />
       </section>
 
-      <section className="payments-section">
-        <div className="payments-section-heading">
-          <div>
-            <h3>Payment History</h3>
-            <p>{filteredPayments.length} payment records found</p>
-          </div>
-
-          <div className="payments-search-box">
-            <span>⌕</span>
-            <input
-              type="search"
-              placeholder="Search client, reference or method..."
+      <Card
+        title="Payment History"
+        subtitle={`${filteredPayments.length} payment records found`}
+      >
+        <div className="ff-toolbar">
+          <div className="ff-toolbar-left">
+            <SearchInput
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={setSearch}
+              placeholder="Search client, reference or method..."
+            />
+            <FilterPills
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={['ALL', 'COMPLETED', 'PENDING', 'FAILED', 'REFUNDED'].map(
+                (status) => ({
+                  value: status,
+                  label:
+                    status === 'ALL'
+                      ? 'All'
+                      : status === 'PENDING'
+                        ? 'Pending'
+                        : status.charAt(0) + status.slice(1).toLowerCase(),
+                })
+              )}
             />
           </div>
         </div>
 
-        <div className="payments-filter-row">
-          {['ALL', 'COMPLETED', 'PENDING', 'FAILED', 'REFUNDED'].map(
-            (status) => (
-              <button
-                key={status}
-                className={`payments-filter-button ${
-                  statusFilter === status ? 'selected' : ''
-                }`}
-                onClick={() => setStatusFilter(status)}
-              >
-                {status === 'ALL'
-                  ? 'All Payments'
-                  : status === 'PENDING'
-                    ? 'Pending Transactions'
-                    : status.charAt(0) + status.slice(1).toLowerCase()}
-              </button>
-            )
-          )}
-        </div>
-
         {loading ? (
-          <div className="payments-empty-state">
-            <p>Loading payments...</p>
-          </div>
+          <LoadingState message="Loading payments..." rows={5} />
         ) : filteredPayments.length === 0 ? (
-          <div className="payments-empty-state">
-            <span className="payments-empty-icon">₹</span>
-            <strong>
-              {statusFilter === 'PENDING'
+          <EmptyState
+            icon={<PaymentsIcon size={22} />}
+            title={
+              statusFilter === 'PENDING'
                 ? 'No pending transactions found'
-                : 'No payment records found'}
-            </strong>
-            <p>
-              {statusFilter === 'PENDING'
-                ? 'There are currently no payment transactions awaiting completion. Memberships with unpaid balances are listed separately under Outstanding Balances.'
-                : 'Payments matching your search or filter will appear here.'}
-            </p>
-          </div>
+                : 'No payment records found'
+            }
+            description={
+              statusFilter === 'PENDING'
+                ? 'There are currently no payment transactions awaiting completion. Memberships with unpaid balances are listed below under Outstanding Balances.'
+                : 'Payments matching your search or filter will appear here.'
+            }
+          />
         ) : (
-          <div className="payments-table-wrapper">
-            <table className="payments-modern-table">
-              <thead>
-                <tr>
-                  <th>CLIENT</th>
-                  <th>AMOUNT</th>
-                  <th>METHOD</th>
-                  <th>REFERENCE</th>
-                  <th>RECEIVED BY</th>
-                  <th>PAYMENT DATE</th>
-                  <th>STATUS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredPayments.map((payment) => (
-                  <tr key={payment.id}>
-                    <td>
-                      <strong className="payments-client-name">
-                        {payment.clientName || '-'}
-                      </strong>
-                    </td>
-                    <td>
-                      <strong className="payments-amount">
-                        {formatCurrency(payment.amount)}
-                      </strong>
-                    </td>
-                    <td>
-                      {payment.paymentMethod?.replace('_', ' ') || '-'}
-                    </td>
-                    <td>{payment.transactionReference || '-'}</td>
-                    <td>{payment.receivedByName || '-'}</td>
-                    <td>{formatDate(payment.paymentDate)}</td>
-                    <td>
-                      <span
-                        className={`payments-status status-${payment.paymentStatus?.toLowerCase()}`}
-                      >
-                        {payment.paymentStatus || '-'}
-                      </span>
-                    </td>
+          <>
+            <div className="ff-table-wrap">
+              <table className="ff-table">
+                <thead>
+                  <tr>
+                    <th>Client</th>
+                    <th>Amount</th>
+                    <th>Method</th>
+                    <th>Reference</th>
+                    <th>Received By</th>
+                    <th>Payment Date</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {paginatedPayments.map((payment) => (
+                    <tr key={payment.id}>
+                      <td>
+                        <strong style={{ color: 'var(--ff-text-primary)' }}>
+                          {payment.clientName || '-'}
+                        </strong>
+                      </td>
+                      <td className="ff-money" style={{ color: 'var(--ff-success)' }}>
+                        {formatCurrency(payment.amount)}
+                      </td>
+                      <td>{payment.paymentMethod?.replace('_', ' ') || '-'}</td>
+                      <td>{payment.transactionReference || '-'}</td>
+                      <td>{payment.receivedByName || '-'}</td>
+                      <td>{formatDate(payment.paymentDate)}</td>
+                      <td>
+                        <StatusBadge status={payment.paymentStatus || 'UNKNOWN'} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination
+              currentPage={page}
+              totalItems={filteredPayments.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+            />
+          </>
         )}
-      </section>
+      </Card>
 
-      <section className="payments-section payments-outstanding-section">
-        <div className="payments-section-heading">
-          <div>
-            <h3>Outstanding Balances</h3>
-            <p>Memberships that still have an unpaid amount</p>
-          </div>
-          <span className="payments-outstanding-count">
-            {filteredPayableMemberships.length} memberships
-          </span>
-        </div>
-
+      <Card
+        title="Outstanding Balances"
+        subtitle="Memberships that still have an unpaid balance"
+        headerRight={
+          <StatusBadge
+            status={filteredPayableMemberships.length > 0 ? 'PENDING' : 'COMPLETED'}
+            label={`${filteredPayableMemberships.length} memberships`}
+          />
+        }
+      >
         {loading ? (
-          <div className="payments-empty-state">
-            <p>Loading memberships...</p>
-          </div>
+          <LoadingState message="Loading memberships..." rows={3} />
         ) : filteredPayableMemberships.length === 0 ? (
-          <div className="payments-empty-state">
-            <span className="payments-empty-icon">
-              {payableMemberships.length === 0 ? '✓' : '⌕'}
-            </span>
-            <strong>
-              {payableMemberships.length === 0
+          <EmptyState
+            icon={<CheckCircleIcon size={22} />}
+            title={
+              payableMemberships.length === 0
                 ? 'All caught up!'
-                : 'No matching outstanding balances'}
-            </strong>
-            <p>
-              {payableMemberships.length === 0
+                : 'No matching outstanding balances'
+            }
+            description={
+              payableMemberships.length === 0
                 ? 'There are no outstanding membership balances right now.'
-                : 'No outstanding memberships match your current search.'}
-            </p>
-          </div>
+                : 'No outstanding memberships match your current search.'
+            }
+          />
         ) : (
-          <div className="payments-table-wrapper">
-            <table className="payments-modern-table outstanding-table">
+          <div className="ff-table-wrap">
+            <table className="ff-table">
               <thead>
                 <tr>
-                  <th>CLIENT</th>
-                  <th>MEMBERSHIP PLAN</th>
-                  <th>TOTAL FEE</th>
-                  <th>PAID</th>
-                  <th>BALANCE DUE</th>
-                  <th>STATUS</th>
-                  <th>ACTION</th>
+                  <th>Client</th>
+                  <th>Membership Plan</th>
+                  <th>Total Fee</th>
+                  <th>Paid</th>
+                  <th>Balance Due</th>
+                  <th>Status</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredPayableMemberships.map((membership) => (
                   <tr key={membership.id}>
                     <td>
-                      <strong className="payments-client-name">
+                      <strong style={{ color: 'var(--ff-text-primary)' }}>
                         {membership.clientName}
                       </strong>
                     </td>
                     <td>{membership.planName}</td>
-                    <td>{formatCurrency(membership.totalAmount)}</td>
-                    <td>{formatCurrency(membership.paidAmount)}</td>
-                    <td>
-                      <strong className="payments-balance-due">
-                        {formatCurrency(membership.remainingAmount)}
-                      </strong>
+                    <td className="ff-money">
+                      {formatCurrency(membership.totalAmount)}
+                    </td>
+                    <td className="ff-money" style={{ color: 'var(--ff-success)' }}>
+                      {formatCurrency(membership.paidAmount)}
+                    </td>
+                    <td className="ff-money" style={{ color: 'var(--ff-danger)' }}>
+                      {formatCurrency(membership.remainingAmount)}
                     </td>
                     <td>
-                      <span
-                        className={`payments-status status-${membership.status.toLowerCase()}`}
-                      >
-                        {membership.status}
-                      </span>
+                      <StatusBadge status={membership.status} />
                     </td>
                     <td>
-                      <div className="payments-row-actions">
+                      <div className="ff-row-actions">
                         <button
-                          className="payments-record-button"
+                          type="button"
+                          className="ff-btn ff-btn-primary ff-btn-sm"
                           onClick={() => openPaymentForm(membership)}
                         >
                           Record
@@ -476,8 +498,9 @@ function PaymentsPage({ credentials }) {
                         {membership.status === 'PENDING' &&
                           Number(membership.paidAmount) > 0 && (
                             <button
-                              className="payments-authorize-button"
-                              onClick={() => handleAuthorize(membership.id)}
+                              type="button"
+                              className="ff-btn ff-btn-soft ff-btn-sm"
+                              onClick={() => setAuthorizeTargetId(membership.id)}
                               disabled={authorizing === membership.id}
                             >
                               {authorizing === membership.id
@@ -493,165 +516,166 @@ function PaymentsPage({ credentials }) {
             </table>
           </div>
         )}
-      </section>
+      </Card>
 
-      {showForm && (
-        <div
-          className="payments-modal-overlay"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !saving) {
-              setShowForm(false)
-            }
-          }}
-        >
-          <form className="payments-modal" onSubmit={handleRecordPayment}>
-            <div className="payments-modal-header">
+      <Modal
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        eyebrow="Payment Entry"
+        title="Record Payment"
+        subtitle="Enter the amount received from the client."
+        size="md"
+        busy={saving}
+      >
+        <form onSubmit={handleRecordPayment}>
+          {selectedMembership && (
+            <div className="ff-payment-summary-strip">
               <div>
-                <span className="payments-eyebrow">PAYMENT ENTRY</span>
-                <h2>Record Payment</h2>
-                <p>Enter the amount received from the client.</p>
+                <span>Total Fee</span>
+                <strong>{formatCurrency(selectedMembership.totalAmount)}</strong>
               </div>
-              <button
-                type="button"
-                className="payments-modal-close"
-                onClick={() => setShowForm(false)}
-                disabled={saving}
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-
-            {error && (
-              <div className="payments-alert payments-alert-error">
-                {error}
+              <div>
+                <span>Already Paid</span>
+                <strong style={{ color: 'var(--ff-success)' }}>
+                  {formatCurrency(selectedMembership.paidAmount)}
+                </strong>
               </div>
-            )}
+              <div>
+                <span>Balance Due</span>
+                <strong style={{ color: 'var(--ff-danger)' }}>
+                  {formatCurrency(selectedMembership.remainingAmount)}
+                </strong>
+              </div>
+            </div>
+          )}
 
-            <div className="payments-form-content">
-              <label className="payments-form-field payments-full-field">
-                Membership
-                <select
-                  value={form.membershipId}
-                  onChange={handleMembershipChange}
-                  required
-                >
-                  <option value="">Select membership</option>
-                  {payableMemberships.map((membership) => (
-                    <option key={membership.id} value={membership.id}>
-                      {membership.clientName} - {membership.planName} (
-                      {formatCurrency(membership.remainingAmount)} due)
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              {selectedMembership && (
-                <div className="payments-membership-summary">
-                  <div>
-                    <span>Total Fee</span>
-                    <strong>
-                      {formatCurrency(selectedMembership.totalAmount)}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Already Paid</span>
-                    <strong>
-                      {formatCurrency(selectedMembership.paidAmount)}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Balance Due</span>
-                    <strong className="payments-balance-due">
-                      {formatCurrency(selectedMembership.remainingAmount)}
-                    </strong>
-                  </div>
-                </div>
-              )}
-
-              <label className="payments-form-field">
-                Payment Amount (₹)
-                <input
-                  type="number"
-                  min="0.01"
-                  max={selectedMembership?.remainingAmount || undefined}
-                  step="0.01"
-                  value={form.amount}
-                  onChange={(event) =>
-                    setForm({ ...form, amount: event.target.value })
-                  }
-                  placeholder="Enter amount"
-                  required
-                />
-              </label>
-
-              <label className="payments-form-field">
-                Payment Method
-                <select
-                  value={form.paymentMethod}
-                  onChange={(event) =>
-                    setForm({ ...form, paymentMethod: event.target.value })
-                  }
-                  required
-                >
-                  <option value="CASH">Cash</option>
-                  <option value="UPI">UPI (manually received)</option>
-                  <option value="CARD">Card</option>
-                  <option value="BANK_TRANSFER">Bank Transfer</option>
-                  <option value="OTHER">Other</option>
-                </select>
-              </label>
-
-              <label className="payments-form-field payments-full-field">
-                Transaction Reference
-                <input
-                  type="text"
-                  maxLength="255"
-                  value={form.transactionReference}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      transactionReference: event.target.value,
-                    })
-                  }
-                  placeholder="Optional transaction ID"
-                />
-              </label>
-
-              <label className="payments-form-field payments-full-field">
-                Notes
-                <textarea
-                  rows="3"
-                  maxLength="2000"
-                  value={form.notes}
-                  onChange={(event) =>
-                    setForm({ ...form, notes: event.target.value })
-                  }
-                  placeholder="Add any additional payment notes..."
-                />
-              </label>
+          <div className="ff-form-grid">
+            <div className="ff-field span-full">
+              <label htmlFor="payment-membership">Membership *</label>
+              <select
+                id="payment-membership"
+                className="ff-select"
+                value={form.membershipId}
+                onChange={handleMembershipChange}
+                required
+              >
+                <option value="">Select membership</option>
+                {payableMemberships.map((membership) => (
+                  <option key={membership.id} value={membership.id}>
+                    {membership.clientName} - {membership.planName} (
+                    {formatCurrency(membership.remainingAmount)} due)
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <div className="payments-modal-actions">
-              <button
-                type="button"
-                className="payments-cancel-button"
-                onClick={() => setShowForm(false)}
-                disabled={saving}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="payments-primary-button"
-                disabled={saving || !form.membershipId}
-              >
-                {saving ? 'Recording...' : 'Record Payment'}
-              </button>
+            <div className="ff-field">
+              <label htmlFor="payment-amount">Payment Amount (₹) *</label>
+              <input
+                id="payment-amount"
+                className="ff-input"
+                type="number"
+                min="0.01"
+                max={selectedMembership?.remainingAmount || undefined}
+                step="0.01"
+                value={form.amount}
+                onChange={(event) =>
+                  setForm({ ...form, amount: event.target.value })
+                }
+                placeholder="Enter amount"
+                required
+              />
             </div>
-          </form>
-        </div>
-      )}
+
+            <div className="ff-field">
+              <label htmlFor="payment-method">Payment Method *</label>
+              <select
+                id="payment-method"
+                className="ff-select"
+                value={form.paymentMethod}
+                onChange={(event) =>
+                  setForm({ ...form, paymentMethod: event.target.value })
+                }
+                required
+              >
+                <option value="CASH">Cash</option>
+                <option value="UPI">UPI (manually received)</option>
+                <option value="CARD">Card</option>
+                <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+
+            <div className="ff-field span-full">
+              <label htmlFor="payment-ref">Transaction Reference</label>
+              <input
+                id="payment-ref"
+                className="ff-input"
+                type="text"
+                maxLength={255}
+                value={form.transactionReference}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    transactionReference: event.target.value,
+                  })
+                }
+                placeholder="Optional transaction ID"
+              />
+            </div>
+
+            <div className="ff-field span-full">
+              <label htmlFor="payment-notes">Notes</label>
+              <textarea
+                id="payment-notes"
+                className="ff-textarea"
+                rows={3}
+                maxLength={2000}
+                value={form.notes}
+                onChange={(event) =>
+                  setForm({ ...form, notes: event.target.value })
+                }
+                placeholder="Add any additional payment notes..."
+              />
+            </div>
+          </div>
+
+          {modalError && (
+            <div style={{ marginTop: '14px' }}>
+              <AlertBanner type="error" message={modalError} />
+            </div>
+          )}
+
+          <div className="ff-form-actions">
+            <button
+              type="button"
+              className="ff-btn ff-btn-ghost"
+              onClick={() => setShowForm(false)}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="ff-btn ff-btn-primary"
+              disabled={saving || !form.membershipId}
+            >
+              {saving ? 'Recording...' : 'Record Payment'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(authorizeTargetId)}
+        title="Authorize Partial Payment"
+        message="Are you sure you want to authorize this partially paid membership and activate it?"
+        confirmLabel="Authorize"
+        tone="primary"
+        loading={Boolean(authorizing)}
+        onConfirm={confirmAuthorize}
+        onCancel={() => setAuthorizeTargetId(null)}
+      />
     </div>
   )
 }
