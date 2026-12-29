@@ -1,25 +1,42 @@
 :root {
-  font-family: Inter, "Segoe UI", Arial, sans-serif;
-  color: #202437;
-  background: #f6f7fb;
+  font-family: var(--ff-font-sans);
+  color: var(--ff-text-primary);
+  background: var(--ff-bg-canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
+  padding: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: var(--ff-bg-canvas);
+  color: var(--ff-text-primary);
+  font-family: var(--ff-font-sans);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-button {
+button,
+input,
+select,
+textarea {
   font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
 }
 
 #root {

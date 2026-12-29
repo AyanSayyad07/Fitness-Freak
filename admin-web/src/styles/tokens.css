@@ -1,0 +1,91 @@
+/* =========================================================
+   FITNESS FREAK — APPLE-INSPIRED DESIGN TOKENS
+   Inspired by clean light-gray workspace + royal blue/purple
+   accent hierarchy.
+========================================================= */
+
+:root {
+  /* Surfaces */
+  --ff-bg-canvas: #f4f5f9;
+  --ff-bg-surface: #ffffff;
+  --ff-bg-subtle: #f8f9fc;
+  --ff-bg-muted: #f0f2f7;
+  --ff-bg-hover: #f5f6fb;
+
+  /* Brand & Accents (Blue & Purple primary) */
+  --ff-accent: #4355f6;
+  --ff-accent-hover: #3545e0;
+  --ff-accent-purple: #6b54f6;
+  --ff-accent-soft: #eef0ff;
+  --ff-accent-soft-hover: #e2e6ff;
+  --ff-accent-border: #d7dcff;
+  --ff-accent-gradient: linear-gradient(135deg, #3c50f7 0%, #5c5bf5 55%, #7258f6 100%);
+
+  /* Text */
+  --ff-text-primary: #141827;
+  --ff-text-secondary: #4e566d;
+  --ff-text-muted: #7f879e;
+  --ff-text-subtle: #a3aab9;
+
+  /* Borders */
+  --ff-border: #e8ebf2;
+  --ff-border-strong: #d7dce6;
+  --ff-divider: #eff1f6;
+
+  /* Semantic Status Colors */
+  --ff-success: #16935c;
+  --ff-success-bg: #e9f8f0;
+  --ff-success-border: #c5ebd6;
+
+  --ff-warning: #c87b16;
+  --ff-warning-bg: #fff5e7;
+  --ff-warning-border: #f7deb8;
+
+  --ff-danger: #d94646;
+  --ff-danger-bg: #fff0f0;
+  --ff-danger-border: #f9d1d1;
+
+  --ff-info: #2e6fe6;
+  --ff-info-bg: #edf4ff;
+  --ff-info-border: #cce0ff;
+
+  /* Typography */
+  --ff-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+  --ff-text-xs: 0.75rem;      /* 12px */
+  --ff-text-sm: 0.8125rem;    /* 13px */
+  --ff-text-base: 0.875rem;   /* 14px */
+  --ff-text-md: 0.9375rem;    /* 15px */
+  --ff-text-lg: 1.0625rem;    /* 17px */
+  --ff-text-xl: 1.25rem;      /* 20px */
+  --ff-text-2xl: 1.5rem;      /* 24px */
+  --ff-text-3xl: 1.75rem;     /* 28px */
+
+  /* Spacing */
+  --ff-space-1: 4px;
+  --ff-space-2: 8px;
+  --ff-space-3: 12px;
+  --ff-space-4: 16px;
+  --ff-space-5: 20px;
+  --ff-space-6: 24px;
+  --ff-space-8: 32px;
+
+  /* Radius */
+  --ff-radius-sm: 8px;
+  --ff-radius-md: 12px;
+  --ff-radius-lg: 16px;
+  --ff-radius-xl: 20px;
+  --ff-radius-full: 9999px;
+
+  /* Shadows */
+  --ff-shadow-xs: 0 1px 2px rgba(17, 24, 39, 0.03);
+  --ff-shadow-sm: 0 2px 8px rgba(17, 24, 39, 0.035), 0 1px 2px rgba(17, 24, 39, 0.02);
+  --ff-shadow-md: 0 8px 24px rgba(17, 24, 39, 0.06), 0 2px 6px rgba(17, 24, 39, 0.03);
+  --ff-shadow-lg: 0 20px 50px rgba(17, 24, 39, 0.12), 0 4px 12px rgba(17, 24, 39, 0.05);
+  --ff-shadow-accent: 0 10px 24px rgba(67, 85, 246, 0.24);
+
+  /* Layout & Breakpoints (reference: 1200px laptop, 960px tablet, 680px mobile) */
+  --ff-sidebar-width: 248px;
+  --ff-topbar-height: 76px;
+  --ff-focus-ring: 0 0 0 3px rgba(67, 85, 246, 0.18);
+  --ff-transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
