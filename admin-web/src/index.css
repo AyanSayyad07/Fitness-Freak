@@ -20,7 +20,12 @@ body {
   padding: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: var(--ff-bg-canvas);
+  background-color: var(--ff-bg-canvas);
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(67, 85, 246, 0.055), transparent 38%),
+    radial-gradient(circle at 88% 12%, rgba(107, 84, 246, 0.05), transparent 34%),
+    radial-gradient(circle at 75% 88%, rgba(67, 85, 246, 0.035), transparent 40%);
+  background-attachment: fixed;
   color: var(--ff-text-primary);
   font-family: var(--ff-font-sans);
   font-size: 14px;
