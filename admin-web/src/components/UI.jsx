@@ -123,7 +123,14 @@ export function StatusBadge({ status, label }) {
   )
 }
 
-export function SearchInput({ value, onChange, placeholder = 'Search...', id, ariaLabel }) {
+export function SearchInput({
+  value,
+  onChange,
+  placeholder = 'Search...',
+  id,
+  ariaLabel,
+  autoFocus = false,
+}) {
   return (
     <div className="ff-search-input">
       <SearchIcon size={16} className="ff-search-icon" />
@@ -134,6 +141,7 @@ export function SearchInput({ value, onChange, placeholder = 'Search...', id, ar
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={ariaLabel || placeholder}
+        autoFocus={autoFocus}
       />
       {value && (
         <button

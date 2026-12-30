@@ -203,6 +203,20 @@ function App() {
   }, [])
 
   useEffect(() => {
+    function handleGlobalKeyDown(event) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        if (!currentUser || !credentials) return
+        event.preventDefault()
+        setQuickJumpOpen((prev) => !prev)
+      } else if (event.key === 'Escape' && quickJumpOpen) {
+        setQuickJumpOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleGlobalKeyDown)
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown)
+  }, [currentUser, credentials, quickJumpOpen])
+
+  useEffect(() => {
     if (!quickJumpOpen) return undefined
     function handleOutside(event) {
       if (quickSearchRef.current && !quickSearchRef.current.contains(event.target)) {
@@ -499,7 +513,7 @@ function App() {
                 className="ff-icon-btn"
                 onClick={() => setQuickJumpOpen((prev) => !prev)}
                 aria-label="Quick navigation search"
-                title="Jump to page"
+                title="Jump to page (Ctrl/Cmd + K)"
               >
                 <SearchIcon size={17} />
               </button>
@@ -511,6 +525,7 @@ function App() {
                     onChange={setQuickQuery}
                     placeholder="Jump to module..."
                     ariaLabel="Jump to module"
+                    autoFocus
                   />
                   <div className="ff-topbar-search-list">
                     {filteredNavItems.length === 0 ? (
@@ -530,6 +545,10 @@ function App() {
                         </button>
                       ))
                     )}
+                  </div>
+                  <div className="ff-topbar-search-hint">
+                    <span>Quick module switcher</span>
+                    <kbd className="ff-kbd">Ctrl / ⌘ + K</kbd>
                   </div>
                 </div>
               )}
