@@ -88,7 +88,8 @@
   text-transform: uppercase;
 }
 
-.ff-sidebar-close {
+.ff-sidebar-close,
+.ff-icon-btn.ff-sidebar-close {
   display: none;
 }
 
@@ -280,7 +281,8 @@
   min-width: 0;
 }
 
-.ff-menu-btn {
+.ff-menu-btn,
+.ff-icon-btn.ff-menu-btn {
   display: none;
 }
 
@@ -2647,11 +2649,13 @@ a:focus-visible {
     transform: translateX(0);
   }
 
-  .ff-sidebar-close {
+  .ff-sidebar-close,
+  .ff-icon-btn.ff-sidebar-close {
     display: inline-grid;
   }
 
-  .ff-menu-btn {
+  .ff-menu-btn,
+  .ff-icon-btn.ff-menu-btn {
     display: inline-grid;
   }
 
